@@ -31,7 +31,7 @@ cleanup() {
         wait "$gateway_pid" 2>/dev/null || true
     fi
     rm -rf -- "$temp/gateway"
-    rm -f -- "$VERIFY_PG_FILE" "$VERIFY_API_FILE" "$temp"/budget-*
+    rm -f -- "$VERIFY_PG_FILE" "$VERIFY_API_FILE" "$temp"/budget-* "$temp/provider-evaluation"
     rmdir -- "$temp"
     exit "$status"
 }
@@ -196,10 +196,16 @@ fi
 printf "API memory peak in bytes: "
 "${compose[@]}" exec -T api cat /sys/fs/cgroup/memory.peak
 "${compose[@]}" stop api
+if [[ ${VERIFY_QUALIFY:-} == 1 && ( ${VERIFY_PROVIDER_CASES:-} == 1 || ${VERIFY_STAGE_PROVIDERS:-} == 1 ) ]]; then
+    # The overload phase intentionally fills the synthetic admission windows.
+    pg -c 'TRUNCATE credevia.admission'
+fi
 if [[ ${VERIFY_PROVIDER_CASES:-} == 1 ]]; then
     "${compose[@]}" run --no-deps -T --rm -e "TEST_PASSWORD=$password" --entrypoint sh api -c \
-        'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' < apps/api/tests/provider_cases.py
+        'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
+        < apps/api/tests/provider_cases.py | tee "$temp/provider-evaluation"
     [[ $(pg -Atc "SELECT count(*) FROM credevia.provider_reservations WHERE request_kind IS NOT NULL") == 15 ]]
+    python3 scripts/policy-evaluation.py data/fixtures/pilot-evaluation.json "$temp/provider-evaluation"
 fi
 if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
     live_usage() {
@@ -221,10 +227,11 @@ if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
             -e VERIFY_STAGE_PROVIDERS=1 -e PROVIDER_LIVE_ENABLED=1 -e EXA_API_KEY -e OPENAI_API_KEY -e OPENAI_MODEL \
             -e OPENAI_STAGE_RPM -e OPENAI_STAGE_TPM -e PROVIDER_PRICE_VERSION=2026-12-08 -e PROVIDER_SPEND_LIMIT_MICROUSD=500000 \
             --entrypoint sh api -c 'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
-            < apps/api/tests/provider_cases.py
+            < apps/api/tests/provider_cases.py | tee "$temp/provider-evaluation"
     ) || live_status=$?
     live_usage
     ((live_status == 0)) || exit "$live_status"
+    python3 scripts/policy-evaluation.py data/fixtures/pilot-evaluation.json "$temp/provider-evaluation"
 fi
 if [[ ${VERIFY_WEB:-} == 1 && ( ${VERIFY_PROVIDER_CASES:-} == 1 || ${VERIFY_STAGE_PROVIDERS:-} == 1 ) ]]; then
     "${compose[@]}" up -d --wait --wait-timeout 30 api

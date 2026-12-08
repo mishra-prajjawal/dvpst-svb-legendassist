@@ -16,6 +16,15 @@ from app.providers import CONTENTS_URL, RESPONSES_URL, SEARCH_URL, Page, Provide
 from app.settings import ProviderSettings, Settings
 
 
+def observe(identifier, plan):
+    sources = {row["id"]: row["url"] for row in plan["evidence"]}
+    return {"id": identifier, "outcome": plan["outcome"], "action": plan["primaryAction"]["kind"],
+            "action_url": plan["primaryAction"]["url"],
+            "document": (plan["document"] or {}).get("officialName"), "evidence_urls": sorted(set(sources.values())),
+            "conditions": [{"text": item["text"], "sources": [sources[ref] for ref in item["evidenceIds"] if ref in sources]}
+                           for item in plan["materialConditions"]]}
+
+
 async def main():
     settings = Settings.load()
     live = os.getenv("VERIFY_STAGE_PROVIDERS") == "1"
@@ -174,6 +183,7 @@ async def main():
         assert len(plan["materialConditions"]) == 2
         assert {item["institution"] for item in plan["evidence"]} == {oxford, eth}
         assert all(item["evidenceIds"] for item in plan["materialConditions"])
+        observations = [observe("oxford-eth-application", plan)]
         warm = await begin(oxford, eth, "APPLICATION", "COMPLETION_CONFIRMED", first, "BACHELOR")
         assert (await complete(warm, first))["outcome"] == "ROUTE_WITH_REQUIREMENTS"
         assert len(case_calls) == 6
@@ -188,20 +198,22 @@ async def main():
         await call("GET", "/v1/plans/" + share_key, status=404)
 
         scenarios = [
-            (oxford, twente, "FINAL_DOCUMENTS", "COMPLETION_CONFIRMED", "WAIT_FOR_AWARD", first),
-            (oxford, twente, "APPLICATION", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", first),
-            (cambridge, eth, "APPLICATION", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", second),
-            (oxford, eth, "FINAL_DOCUMENTS", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", second),
-            (oxford, eth, "APPLICATION", "STUDYING", "ASK_ADMISSIONS", second),
+            ("oxford-twente-final", oxford, twente, "FINAL_DOCUMENTS", "COMPLETION_CONFIRMED", "WAIT_FOR_AWARD", first),
+            ("oxford-twente-application", oxford, twente, "APPLICATION", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", first),
+            ("cambridge-eth-application", cambridge, eth, "APPLICATION", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", second),
+            ("oxford-eth-final", oxford, eth, "FINAL_DOCUMENTS", "COMPLETION_CONFIRMED", "ASK_ADMISSIONS", second),
+            ("oxford-eth-studying", oxford, eth, "APPLICATION", "STUDYING", "ASK_ADMISSIONS", second),
         ]
-        for issuer, recipient, stage, status, outcome, session in scenarios:
+        for identifier, issuer, recipient, stage, status, outcome, session in scenarios:
             current = await begin(issuer, recipient, stage, status, session, "BACHELOR")
             plan = await complete(current, session)
             assert plan["outcome"] == outcome, (issuer, recipient, stage, plan["outcome"])
+            observations.append(observe(identifier, plan))
             if outcome == "WAIT_FOR_AWARD":
                 assert plan["primaryAction"]["url"].startswith("https://www.utwente.nl/")
         assert len(case_calls) == 15, len(case_calls)
     print("Six public-policy cases, cold and warm resolution, clarification ownership and deletion passed")
+    print(json.dumps({"policy_evaluation": observations}, ensure_ascii=False))
 
 
 asyncio.run(main())

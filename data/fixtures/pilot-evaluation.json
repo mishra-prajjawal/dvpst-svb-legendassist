@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "id": "oxford-eth-application",
+      "outcome": "ROUTE_WITH_REQUIREMENTS",
+      "action": "REQUEST_DOCUMENT",
+      "action_url": "https://www.ox.ac.uk/students/graduation/certificates",
+      "document": "Digital Degree Confirmation Letter",
+      "evidence_urls": [
+        "https://www.ox.ac.uk/students/graduation/certificates",
+        "https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html"
+      ],
+      "conditions": {
+        "final transcript": "https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html",
+        "Diploma Supplement or HEAR": "https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html"
+      }
+    },
+    {
+      "id": "oxford-twente-final",
+      "outcome": "WAIT_FOR_AWARD",
+      "action": "OPEN_REQUIREMENTS",
+      "action_url": "https://www.utwente.nl/en/education/student-services/upcoming-students/enrolment/admission-enrolment-documents/",
+      "evidence_urls": ["https://www.utwente.nl/en/education/student-services/upcoming-students/enrolment/admission-enrolment-documents/"]
+    },
+    {
+      "id": "oxford-twente-application",
+      "outcome": "ASK_ADMISSIONS",
+      "action": "CONTACT_ADMISSIONS",
+      "evidence_urls": ["https://www.ox.ac.uk/students/graduation/certificates"]
+    },
+    {
+      "id": "cambridge-eth-application",
+      "outcome": "ASK_ADMISSIONS",
+      "action": "CONTACT_ADMISSIONS",
+      "evidence_urls": [
+        "https://student-registry-help.admin.cam.ac.uk/hc/en-gb/articles/18970420434962-I-have-just-completed-my-studies-can-I-get-a-provisional-degree-certificate",
+        "https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html"
+      ]
+    },
+    {
+      "id": "oxford-eth-final",
+      "outcome": "ASK_ADMISSIONS",
+      "action": "CONTACT_ADMISSIONS",
+      "evidence_urls": ["https://www.ox.ac.uk/students/graduation/certificates"]
+    },
+    {
+      "id": "oxford-eth-studying",
+      "outcome": "ASK_ADMISSIONS",
+      "action": "CONTACT_ADMISSIONS",
+      "evidence_urls": ["https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html"],
+      "optional_evidence_urls": ["https://www.ox.ac.uk/students/graduation/certificates"]
+    }
+  ]
+}
