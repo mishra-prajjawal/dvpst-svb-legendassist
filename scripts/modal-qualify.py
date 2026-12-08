@@ -93,6 +93,7 @@ def create_archive(commit, directory):
 
 
 def launch(args):
+    os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
     import modal
     from modal.stream_type import StreamType
 
