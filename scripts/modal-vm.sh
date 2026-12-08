@@ -22,8 +22,6 @@ else
     runner_cpu=${cpu[2]}
 fi
 printf 'VM schedulable CPUs %s; separate infrastructure phases %s\n' "${#cpu[@]}" "$serial_infrastructure"
-export VERIFY_API_CPUSET=${cpu[0]} VERIFY_DB_CPUSET=${cpu[1]}
-export VERIFY_VALKEY_CPUSET=${cpu[2]} VERIFY_KAFKA_CPUSET=${cpu[3]}
 export VERIFY_API_CPUS=1 VERIFY_DB_CPUS=1 VERIFY_VALKEY_CPUS=1 VERIFY_KAFKA_CPUS=1
 export VERIFY_API_NANOCPUS=1000000000 VERIFY_DB_NANOCPUS=1000000000
 export VERIFY_VALKEY_NANOCPUS=1000000000 VERIFY_KAFKA_NANOCPUS=1000000000
