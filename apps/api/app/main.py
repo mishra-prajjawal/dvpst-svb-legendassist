@@ -118,25 +118,12 @@ async def active_session(conn, authorization: HTTPAuthorizationCredentials | Non
         if touch and session["activity_due"]:
             await touch_session(conn, session["session_id"])
         return session
-    cursor = await conn.execute("SHOW transaction_read_only")
-    if (await cursor.fetchone())["transaction_read_only"] == "on":
-        raise error(503, "Service unavailable")
-    await conn.execute("SELECT credevia.lock_auth_epoch()")
-    cursor = await conn.execute("""
-        SELECT session_id,expires_at,
-          last_seen_at <= clock_timestamp()-interval '5 minutes' AS activity_due
-        FROM credevia.demo_sessions
-        WHERE token_digest=%s AND revoked_at IS NULL AND expires_at > clock_timestamp()
-          AND last_seen_at > clock_timestamp()-interval '60 minutes'
-          AND auth_epoch=(SELECT epoch FROM credevia.auth_control)
-    FOR UPDATE
-    """, (digest(token),))
+    cursor = await conn.execute("SELECT * FROM credevia.lock_demo_session(%s,%s)", (digest(token), touch))
     session = await cursor.fetchone()
-    if session is None:
+    if session["read_only"] != "off":
+        raise error(503, "Service unavailable")
+    if session["session_id"] is None:
         raise error(401, "Invalid session")
-    if touch and session["activity_due"]:
-        await touch_session(conn, session["session_id"])
-    await conn.execute("SELECT set_config('app.owner_id',%s,true)", (str(session["session_id"]),))
     return session
 
 
@@ -184,13 +171,19 @@ async def enqueue(conn, owner, payload: JobInput, idempotency_key: str, parent: 
     request_digest = digest(json.dumps(body, sort_keys=True, separators=(",", ":")))
     key_digest = digest(idempotency_key)
     cursor = await conn.execute("""
-        SELECT id,request_digest,parent_job_id FROM credevia.resolution_jobs WHERE idempotency_digest=%s
+        SELECT j.id AS job_id,j.state,j.expires_at,p.payload AS plan,
+          CASE WHEN j.state IN ('QUEUED','RUNNING') THEN 1 ELSE 2 END AS last_event_seq,
+          j.request_digest,j.parent_job_id,j.expires_at<=clock_timestamp() AS expired
+        FROM credevia.resolution_jobs j LEFT JOIN credevia.plans p ON p.job_id=j.id
+        WHERE j.idempotency_digest=%s
     """, (key_digest,))
     existing = await cursor.fetchone()
     if existing:
-        if existing["request_digest"] != request_digest or existing["parent_job_id"] != parent:
+        if existing.pop("request_digest") != request_digest or existing.pop("parent_job_id") != parent:
             raise error(409, "Idempotency key already used")
-        return await job_status(conn, existing["id"])
+        if existing.pop("expired"):
+            raise error(404, "Job not found")
+        return JobStatus.model_validate(existing)
     if parent is not None:
         cursor = await conn.execute("SELECT 1 FROM credevia.resolution_jobs WHERE parent_job_id=%s", (parent,))
         if await cursor.fetchone():
@@ -329,7 +322,7 @@ def create_app(config: Settings | None = None, *, provider_transport: httpx.Asyn
     async def ready(request: Request, response: Response):
         async with request.app.state.pool.connection() as conn:
             cursor = await conn.execute("""
-                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=5)
+                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=6)
                     AND current_setting('transaction_read_only')='off' AS ready
             """)
             if not (await cursor.fetchone())["ready"]:

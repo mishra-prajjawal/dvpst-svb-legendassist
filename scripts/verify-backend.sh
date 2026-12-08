@@ -50,12 +50,13 @@ pg < apps/api/migrations/002_resolution.sql
 pg < apps/api/tests/upgrade.sql
 pg < apps/api/migrations/003_journey.sql
 pg < apps/api/migrations/003_journey.sql
-for migration in apps/api/migrations/00{4,5}_*.sql; do
+migrations=(apps/api/migrations/*.sql)
+for migration in "${migrations[@]:3}"; do
     pg < "$migration"
     pg < "$migration"
 done
 "${compose[@]}" exec -T db createdb -U postgres fresh
-for migration in apps/api/migrations/*.sql; do
+for migration in "${migrations[@]}"; do
     "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d fresh < "$migration"
 done
 if [[ ${VERIFY_STAGING_SQL:-} == 1 ]]; then
