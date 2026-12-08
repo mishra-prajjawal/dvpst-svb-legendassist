@@ -1,7 +1,7 @@
 # Release the approved candidate
 
-Complete local provider staging, the 25-institution discovery pilot, the
-50-case evaluation, and the master release gates before approving a SHA.
+Complete local provider staging, the [25-institution discovery pilot](corpus-pilot.md), the
+[50-case evaluation](policy-evaluation.md), and the master release gates before approving a SHA.
 Record performance, billing, provider regions, processor review, migration
 and restore evidence, previous deployment IDs, and Render fallback.
 
@@ -13,7 +13,7 @@ and restore evidence, previous deployment IDs, and Render fallback.
    `VERCEL_TOKEN`, and `VERCEL_AUTOMATION_BYPASS_SECRET` as environment
    secrets. Enable Vercel protection for the generated candidate URL.
 2. Apply reviewed forward SQL through the restricted Aiven migration role
-   with verified TLS. Verify versions 1–5 and the previous API’s ability to
+   with verified TLS. Verify versions 1–8 and the previous API’s ability to
    read that schema. Load the approved registry and policy reviews. Set
    backend runtime credentials in Railway. Enable live providers and
    telemetry independently after their release checks.
@@ -28,6 +28,7 @@ and restore evidence, previous deployment IDs, and Render fallback.
 
 Staging is local. Railway and Vercel use CLI credentials in the release
 workflow and can stay independent of their Git integrations. The CI/CD
-allowance is $4. Stage credentials stay in ignored `stage.env` and
-production provider credentials stay in Railway.
+allowance is $4. Stage credentials stay in ignored `stage.env`. Put
+production backend credentials in Railway and the public frontend settings
+in Vercel. Any local copies under `.env_prod/` are ignored by Git.
 [GitHub deployment environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · [Railway CLI](https://docs.railway.com/cli) · [Vercel CLI deployment](https://vercel.com/docs/cli/deploying-from-cli)

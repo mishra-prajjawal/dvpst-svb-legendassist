@@ -369,3 +369,71 @@ Both performance gates remain open for the new candidate.
 Disk cleanup removed 47 unused verification image tags and reclaimed 1.623
 GB of unused build cache. Available workspace space moved from 3.3 GB to
 5.2 GB. Disposable Compose verification now removes its local images.
+
+## 2026-12-08 · Corpus and policy evaluation
+
+The pinned ROR v2.16 archive verified all 25 institution identities used
+by `c9d4fb0`. The corpus runner enumerated 66 Search requests for six
+regions and estimated $0.264 for the full Search-only pass. The disposable
+Compose database verified budget limits, role isolation, interrupted tasks,
+and resumption with test doubles. No live search ran. Reviewed candidate
+coverage still depends on the metered pilot and human approval of evidence.
+
+The six policy cases in `aa34681` returned six correct next actions, 10
+of 10 expected material evidence checks, and zero false unconditional
+approvals with fake Exa and OpenAI responses. They contribute zero cases
+to the separate independently reviewed release set. The live smoke entered
+its preflight and exited before any network request because `stage.env`
+was absent. Sentry envelope minimization passed against an offline
+transport. PostHog remains disabled. No hosted service or vendor usage
+was charged. See [corpus discovery](corpus-pilot.md),
+[policy evaluation](policy-evaluation.md), and [provider staging](provider-staging.md).
+
+The follow-up provider smoke in `c3d6dce` recorded five simulated HTTP 200
+responses for each of Exa Search, Exa Contents, and OpenAI Responses. The
+summary emits operation names, HTTP codes, and counts for live triage.
+The local infrastructure suite passed PostgreSQL restart persistence,
+Valkey expiration, and Kafka round-trip delivery under the configured
+limits. Peak memory was 135,749,632 bytes for PostgreSQL, 43,167,744 bytes
+for Valkey, and 822,714,368 bytes for Kafka. Each verification ledger entry
+recorded zero charge. Deployment command stubs and actionlint also passed.
+
+### Local isolation and static privacy route
+
+The workspace runs pinned the API to CPU 0 and PostgreSQL to CPU 1. The
+load generator shared CPU 1. The API cap was one vCPU and 500 MB. Each
+normal phase seeded 1,000 sessions and paced 1,200 requests at 10 req/s.
+This measures the local HTTP path and PostgreSQL. It leaves sustained
+overlap and external network latency unmeasured.
+
+| API candidate | Traffic mix | P50 | P95 | P99 | Maximum |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Pinned baseline | 90/10 | 6.08 ms | 19.45 ms | 32.19 ms | 263.20 ms |
+| Pinned baseline | 70/30 | 6.07 ms | 15.89 ms | 26.06 ms | 56.23 ms |
+| Locked admission in `4107fc5` | 90/10 | 5.19 ms | 14.07 ms | 24.05 ms | 75.23 ms |
+| Locked admission in `4107fc5` | 70/30 | 5.71 ms | 14.59 ms | 27.63 ms | 50.03 ms |
+| Authenticated read in `ba8e6a6` | 90/10 | 5.05 ms | 13.22 ms | 21.52 ms | 34.42 ms |
+| Authenticated read in `ba8e6a6` | 70/30 | 5.61 ms | 14.88 ms | 23.45 ms | 42.78 ms |
+
+All normal requests returned successfully. Peak in-flight was two for
+the first baseline mix and one for each other row. Peak API memory was
+113,438,720 bytes for the baseline and 115,380,224 bytes after the locked
+admission change. The second run reported one throttling period at 319 µs.
+Its overload phase accepted 298 of 400 requests and rate limited 102.
+The ensuing provider smoke hit the same synthetic rate window. The harness
+now clears that synthetic window between independent phases.
+
+A clean detached checkout of `ba8e6a6` verified the combined authenticated
+read, connection-local row security, read-only refusal, and activity refresh.
+It peaked at 104,480,768 bytes with no CPU throttling. Read p99 was 18.83 ms
+and 16.60 ms. The combined database span reached 6.45 ms and 6.51 ms p99.
+Queue-to-completion p99 was 45.86 ms across 22 completed jobs. Overload
+accepted 294 of 400 requests and rate limited 106. The six provider cases
+and corpus smoke passed after overload using the cleared test windows. The
+qualification returned a failure for both normal p99 results above 13 ms.
+
+The production build in `27dc156` served privacy as static HTML with a
+no-script policy. Three isolated mobile audits scored 100 for Performance,
+Best Practices, and Accessibility. TBT was 0 ms and LCP was 759, 760, and
+763 ms. The onboarding spot check scored 92 with 364 ms TBT and 896 ms
+LCP. Its 99 threshold still needs a repeatable pass for this candidate.

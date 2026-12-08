@@ -2,7 +2,7 @@
 
 Evidence date 2026-12-08. Source snapshot based on `13d769a`.
 
-## PERF-001 · High · Passed in the Leg 6 qualification profile
+## PERF-001 · High · Open on the current candidate
 
 Lighthouse mobile Performance on `/` remained below 99 after moving the
 picker and plan renderer off the initial route. Reproduce with
@@ -32,7 +32,15 @@ on all four routes. Onboarding scored 99/100/100 with TBT of 100/91/88 ms.
 Best Practices and Accessibility were 100 across all 24 device/route runs.
 The prior two-vCPU workspace findings remain valid for that environment.
 
-## PERF-002 · High · Passed in the Leg 6 normal workload profile
+### Static privacy route
+
+Candidate `27dc156` serves privacy as HTML with a policy that disallows
+script execution. Three isolated mobile runs measured 100 Performance,
+zero TBT, and LCP between 759 and 763 ms. The onboarding spot check
+scored 92 with 364 ms TBT. Retest onboarding on the release host with
+the same mobile profile and representative interaction.
+
+## PERF-002 · High · Open on the current candidate
 
 The authenticated API smoke exceeded the 13 ms p99 target with the API
 capped at 0.55 vCPU. Reproduce with `VERIFY_LOAD=1 make verify-web`. See the
@@ -72,3 +80,15 @@ span at p99. The isolated workspace spot check produced 94 on mobile
 onboarding and 100 on the script-free example. The earlier Modal result remains
 the Leg 6 baseline. The [local performance follow-up](../docs/development-state.md#local-performance-follow-up)
 records the conditions and the changes required for a repeatable retest.
+
+### Authenticated polling follow-up
+
+Candidate `ba8e6a6` combines authentication and the authorized job lookup
+into one database round trip. A detached-checkout run with CPU affinity
+measured 21.52 ms and 23.45 ms p99 for the two normal mixes. Peak API memory
+was 104,480,768 bytes and CPU throttling was zero. The new SQL regression
+checks cover private job ownership, activity refresh, read-only refusal,
+and pooled owner context. The 13 ms release threshold remains open. The
+workspace has two CPUs, so the run shared one between PostgreSQL and the
+driver. Repeat on isolated CPUs and measure the hosted database round trip.
+[Development record](../docs/development-state.md#local-isolation-and-static-privacy-route)
