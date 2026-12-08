@@ -34,13 +34,18 @@ async function authenticatePreview(context: BrowserContext) {
 
 test.beforeEach(async ({ context }) => authenticatePreview(context));
 
-test("example remains available without scripts or an API", async ({ browser }) => {
+test("example and privacy remain available without scripts or an API", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 720 } });
   await authenticatePreview(context);
   await context.route(`${apiOrigin}/**`, (route) => route.abort());
   const page = await context.newPage();
   await page.goto("/example");
   await expect(page.getByRole("heading", { name: "Ask whether a completion letter is accepted" })).toBeVisible();
+  expect(await page.locator("script").count()).toBe(0);
+  const privacy = await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy choices" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open your plan" })).toHaveAttribute("href", "/plan");
+  expect(privacy?.headers()["content-security-policy"]).toContain("script-src 'none'");
   expect(await page.locator("script").count()).toBe(0);
   await context.close();
 });

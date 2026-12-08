@@ -27,4 +27,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/", "/plan", "/privacy", "/p/:path*"] };
+export const config = { matcher: ["/", "/plan", "/p/:path*"] };
