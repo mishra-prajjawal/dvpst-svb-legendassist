@@ -1,0 +1,46 @@
+name: Release approved candidate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Approved full commit SHA on main
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.candidate_sha
+    uses: ./.github/workflows/verify.yml
+  release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      RELEASE_CANDIDATE: ${{ inputs.candidate_sha }}
+      APPROVED_RELEASE_SHA: ${{ vars.APPROVED_RELEASE_SHA }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check approval and install pinned deployment tools
+        run: |
+          test "$APPROVED_RELEASE_SHA" = "$GITHUB_SHA"
+          npm install --global --no-audit --no-fund @railway/cli@5.78.0 vercel@68.7.0
+      - name: Deploy reviewed candidate
+        env:
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          API_ORIGIN: ${{ vars.API_ORIGIN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
+        run: bash scripts/deploy.sh production

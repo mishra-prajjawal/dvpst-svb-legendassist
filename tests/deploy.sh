@@ -10,6 +10,7 @@ export TEST_LOG="$temp/commands" TEST_MARKER="$temp/new"
 export RAILWAY_PROJECT_ID=synthetic RAILWAY_SERVICE=api RAILWAY_TOKEN=synthetic
 export VERCEL_ORG_ID=synthetic VERCEL_PROJECT_ID=synthetic VERCEL_TOKEN=synthetic
 export API_ORIGIN=https://api.invalid STAGING_WEB_ORIGIN=https://stage.invalid
+export PRODUCTION_WEB_ORIGIN=https://production.invalid
 export GITHUB_REF=refs/heads/main GITHUB_RUN_ID=1
 export GITHUB_SHA=0123456789012345678901234567890123456789
 export VERCEL_AUTOMATION_BYPASS_SECRET=synthetic
@@ -72,4 +73,15 @@ if grep -Eq '^curl .* -H .*stage.invalid' "$TEST_LOG"; then exit 1; fi
 if bash "$temp/scripts/deploy.sh" production 2>/dev/null; then exit 1; fi
 if GITHUB_REF=refs/heads/other bash "$temp/scripts/deploy.sh" staging 2>/dev/null; then exit 1; fi
 [[ ! -s $TEST_LOG ]]
-printf '%s\n' 'Staging deployment, stale readiness, preview protection, and production guard passed'
+
+export GITHUB_EVENT_NAME=workflow_dispatch RELEASE_CANDIDATE="$GITHUB_SHA"
+if APPROVED_RELEASE_SHA=old bash "$temp/scripts/deploy.sh" production 2>/dev/null; then exit 1; fi
+[[ ! -s $TEST_LOG ]]
+rm -f "$TEST_MARKER"
+APPROVED_RELEASE_SHA="$GITHUB_SHA" bash "$temp/scripts/deploy.sh" production
+grep -q '^railway up .*--environment production' "$TEST_LOG"
+grep -q '^vercel deploy --prebuilt --prod --skip-domain' "$TEST_LOG"
+grep -q '^vercel promote https://preview.vercel.app --yes' "$TEST_LOG"
+if grep -q '^vercel alias set' "$TEST_LOG"; then exit 1; fi
+
+printf '%s\n' 'Staging deployment, stale readiness, preview protection, and approved production release checks passed'
