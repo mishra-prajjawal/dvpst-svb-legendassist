@@ -216,3 +216,77 @@ from Modal's access cookie. The qualification VM uses the committed archive,
 pinned browser tooling and separate browser and API timings. The legacy short
 workload now reads its three-field result tuples correctly. Hosted test usage
 is reserved separately for preview and qualification.
+
+- Local Compose passed migration replay, the four Playwright tests, the
+  short-load runner, worker recovery, isolated restore purge and API
+  contract checks. The same four Playwright tests passed through the local
+  preview gateway with a production build.
+- Modal preview commit `4fe1889` served the full browser journey through the
+  protected gateway. Unauthenticated requests were rejected, and the URL
+  bootstrap returned the app. The Codespaces browser opener timed out, so
+  the link and temporary passphrase were handed off in private local files.
+- Modal's initial image builder selection was retired. After selecting the
+  supported builder, the qualification VM exposed three schedulable CPUs.
+  The launcher now reserves one CPU for the runner and measures optional
+  brokers in separate phases. The preview and qualification snapshots have
+  identical application code, and the qualification snapshot `8f517a2`
+  adds the runner fixes.
+
+### Modal browser baseline
+
+The qualification VM ran Lighthouse 13.7.0 with the Chromium browser from
+the pinned Playwright image. Each mobile route was measured three times.
+Onboarding scored 99/100/100, the example 100/100/100, privacy 100/100/100,
+and the signed-out plan 99/100/99. Mobile TBT peaked at 100 ms and
+measured CLS was 0.000. The longest mobile onboarding tasks measured
+138–150 ms in Next.js runtime chunks. Results apply to the synthetic
+qualification profile and are distinct from field measurements.
+All twelve desktop navigations scored 100 for Performance. Best Practices
+and Accessibility scored 100 across all 24 mobile and desktop samples.
+
+The VM passed the Valkey expiration and Kafka round-trip checks in separate
+phases, with memory peaks of 8,249,344 and 446,459,904 bytes respectively.
+Worker crash, backup purge, and static example availability also passed.
+The first VM run's broker durations came from the Alpine system clock's
+unsupported fractional format. The harness now uses Python monotonic
+milliseconds. Local serial checks passed with durations of 3,636 ms for
+Valkey expiry and 56,097 ms for the Kafka round trip, including CLI startup.
+
+### Modal API baseline
+
+The committed `8f517a2` candidate ran with a 1-vCPU, 500-MB API, a separate
+1-vCPU PostgreSQL container, a 1 GiB PostgreSQL filesystem, and a load
+generator on the third guest CPU. The runner seeded 1,000 synthetic sessions
+and used the real authorization path. Both normal phases lasted 120 seconds
+at 10 offered requests per second. Each had one peak in-flight request.
+
+| Phase | Accepted / offered | P50 | P95 | P99 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Warm-up, 5 req/s | 100 / 100 | 3.92 ms | 6.81 ms | 8.16 ms | 18.73 ms |
+| 90% reads, 10% writes | 1,200 / 1,200 | 3.47 ms | 6.17 ms | 7.76 ms | 11.10 ms |
+| 70% reads, 30% writes | 1,200 / 1,200 | 4.56 ms | 6.81 ms | 10.38 ms | 13.17 ms |
+| Overload, 40 req/s | 297 / 400 | 3.54 ms | 6.12 ms | 7.69 ms | 10.92 ms |
+
+All operation p99s in the two normal phases were within 13 ms. The highest
+was 12.10 ms for replay in the 70/30 mix. That phase recorded 3.29 ms p99
+for authorization, 1.44 ms for the query span, and 0.047 ms for pool wait.
+The API cgroup peaked at 85,786,624 bytes and recorded zero CPU throttling
+periods. Twenty-five terminal jobs had 12.80 ms p99 queue-to-completion time.
+All 103 overload rejections were HTTP 429. Lease fencing and concurrent
+provider budget checks passed after the load test. The VM was terminated and
+its Docker projects were removed.
+
+### Reconciliation and remaining validation
+
+Modal reported $0.14589201 in tagged compute across the qualification and
+two preflight attempts. The live preview had accrued $0.06806946 at 11:33
+UTC. Each mode had a $1 reservation against the $12 testing allowance.
+These totals describe tagged VM compute. The preview total continues to
+accrue until shutdown.
+
+The Lighthouse and API thresholds passed for these measured profiles.
+Sustained and overlapping load, remote database latency, live provider
+calls, and hosted production release checks remain unverified. The browser
+and service tests used disposable synthetic data. The local engineering
+record contains the per-run Lighthouse and API output. See the
+[performance findings](../patchmonkey/leg-3-performance.md).

@@ -2,7 +2,7 @@
 
 Evidence date 2026-12-08. Source snapshot based on `13d769a`.
 
-## PERF-001 · High · Open release gate
+## PERF-001 · High · Passed in the Leg 6 qualification profile
 
 Lighthouse mobile Performance on `/` remained below 99 after moving the
 picker and plan renderer off the initial route. Reproduce with
@@ -25,7 +25,14 @@ Mobile onboarding scored 92, 91 and 92 with TBT of 334, 367 and 344 ms.
 The dominant long tasks still came from the framework startup bundles.
 The score did not improve, and the finding stays open.
 
-## PERF-002 · High · Open release gate
+### Leg 6 Modal qualification
+
+The pinned Chromium/Lighthouse run from `8f517a2` met the mobile threshold
+on all four routes. Onboarding scored 99/100/100 with TBT of 100/91/88 ms.
+Best Practices and Accessibility were 100 across all 24 device/route runs.
+The prior two-vCPU workspace findings remain valid for that environment.
+
+## PERF-002 · High · Passed in the Leg 6 normal workload profile
 
 The authenticated API smoke exceeded the 13 ms p99 target with the API
 capped at 0.55 vCPU. Reproduce with `VERIFY_LOAD=1 make verify-web`. See the
@@ -44,3 +51,14 @@ aggregate p99 of 46.42 ms and 40.80 ms at 1 API vCPU with a separate
 0.30-vCPU PostgreSQL cap. All 2,400 normal requests completed. The new
 local timing profile separates pool, authorization, query and response
 costs for the next constrained run. The finding stays open.
+
+### Leg 6 Modal qualification
+
+Candidate `8f517a2` passed the 13 ms p99 gate at 1 API vCPU and 500 MB.
+PostgreSQL and the load runner each had a separate CPU. The two 120-second
+normal phases measured 7.76 ms and 10.38 ms p99, with 2,400 requests
+completed across 1,000 seeded sessions and no CPU throttling. Peak
+in-flight was one. The historical workspace result records a different
+resource profile. Sustained and overlapping concurrency and
+external RTT still need release evidence. Reproduce the measured profile
+with [Modal qualification](../docs/staging-rehearsal.md#modal-qualification).

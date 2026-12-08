@@ -26,8 +26,11 @@ the mode-600 file reported by the launcher. The username is `testuser`.
 The connect link is a short-lived credential. Keep it out of transcripts.
 If the browser needs to be reopened, use
 `python scripts/modal-qualify.py open --sandbox-id SANDBOX_ID`.
-When finished, use `python scripts/modal-qualify.py stop --sandbox-id SANDBOX_ID`
-and remove the local passphrase file. The VM self-terminates after 30 minutes.
+If the configured opener times out, read the mode-600 link file in the
+operator terminal and open it in your browser. When finished, stop the VM
+with `python scripts/modal-qualify.py stop --sandbox-id SANDBOX_ID` and
+remove the local passphrase and access-link files. The VM self-terminates
+after 30 minutes.
 
 The preview publishes a Modal Connect Token endpoint for the gateway only.
 The gateway streams API responses, strips the Modal cookie before proxying,
@@ -42,7 +45,10 @@ no opener. It tests migration replay, browser and recovery scenarios,
 PostgreSQL/Valkey/Kafka, and the API load and Lighthouse gates in separate
 phases. The API benchmark has one vCPU and 500 MB. PostgreSQL, Valkey and
 Kafka each have one vCPU and 1 GiB, and PostgreSQL uses a disposable 1 GiB
-filesystem. Preserve the reported per-phase results, including failures.
+filesystem. When the VM presents three schedulable CPUs, the API and
+PostgreSQL use separate CPUs and the load generator uses the third. Valkey
+and Kafka run in separate infrastructure phases with PostgreSQL. Preserve
+the reported per-phase results, including failures.
 The $1 per run is a reservation against the existing testing allowance.
 Reconcile actual usage in the Modal dashboard before retrying.
 

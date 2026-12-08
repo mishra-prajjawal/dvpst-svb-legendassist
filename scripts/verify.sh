@@ -14,10 +14,10 @@ export VERIFY_RUN_ID="verify-${suffix//[^a-z0-9]/}"
 profiles=(--profile tools)
 services=(db)
 case "${1:-}" in
-    --core|--config) ;;
+    --core) ;;
     --valkey) profiles+=(--profile cache); services+=(valkey) ;;
     --kafka) profiles+=(--profile streaming); services+=(kafka) ;;
-    "") profiles+=(--profile cache --profile streaming); services+=(valkey kafka) ;;
+    ""|--config) profiles+=(--profile cache --profile streaming); services+=(valkey kafka) ;;
     *) exit 2 ;;
 esac
 compose=(docker compose --env-file /dev/null --project-name "credevia-${VERIFY_RUN_ID,,}" "${profiles[@]}")
@@ -48,12 +48,13 @@ fi
 runner() { "${compose[@]}" run --no-deps --rm -T verify "$@"; }
 
 probe() {
-    local name=$1 start status=passed
+    local name=$1 start elapsed status=passed
     shift
     runner reserve-offline "$name"
-    start=$(date +%s%3N)
+    start=$(python3 -c 'import time; print(time.monotonic_ns())')
     "$@" || status=failed
-    runner record-offline "$name" "$(( $(date +%s%3N) - start ))" "$status"
+    elapsed=$(python3 -c 'import sys, time; print((time.monotonic_ns() - int(sys.argv[1])) // 1000000)' "$start")
+    runner record-offline "$name" "$elapsed" "$status"
     [[ $status == passed ]]
 }
 

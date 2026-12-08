@@ -41,3 +41,12 @@ The local test inspects the serialized envelope with a synthetic canary.
 Stage project region, retention, quota and processor review remain launch
 gates. The adapter has no access to case details, request or response
 objects, session identifiers or user metadata.
+
+## Leg 6 Modal test edge
+
+The Modal preview uses synthetic test data and a short-lived Connect Token.
+The gateway strips the Modal access cookie and forwards only the independent
+Credevia bearer used by the preview build. It disables request access logs.
+Local operator credential files are mode 600. The operator removes these
+files when finished with the preview. This integration is limited to
+disposable testing.
