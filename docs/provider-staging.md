@@ -23,6 +23,8 @@ case must make six provider calls. The separate warm request must leave the
 count unchanged. The other cases increase the expected total to fifteen.
 The smoke runs the ASGI application with real transport, then verifies the
 browser on the resulting database. The web service receives no provider keys.
+The `provider_http_status` summary groups HTTP codes and transport failures
+by provider operation, including when an assertion ends the smoke early.
 
 PostgreSQL enforces the $2 daily and $20 lifetime ledger limits, with a
 $0.50 local stage cap and an $8 hosted live ceiling. Exa uses at most 10

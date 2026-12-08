@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import secrets
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -45,7 +46,6 @@ async def main():
     def fake(request):
         endpoint = str(request.url)
         data = json.loads(request.content)
-        case_calls.append(endpoint)
         private = {"TEST_PASSWORD", "private-canary", "qualification_level", "academic_status", "userIdentifier"}
         assert all(word not in request.content.decode() for word in private)
         if endpoint == SEARCH_URL:
@@ -72,10 +72,26 @@ async def main():
     def payload(body):
         return httpx.Response(200, stream=httpx.ByteStream(json.dumps(body).encode()))
 
-    class CountingTransport(httpx.AsyncHTTPTransport):
+    class CountingTransport(httpx.AsyncBaseTransport):
+        def __init__(self, transport):
+            self.transport = transport
+            self.statuses = Counter()
+
         async def handle_async_request(self, request):
-            case_calls.append(str(request.url))
-            return await super().handle_async_request(request)
+            label = {SEARCH_URL: "exa_search", CONTENTS_URL: "exa_contents", RESPONSES_URL: "openai"}.get(str(request.url))
+            assert label is not None, "Unexpected provider endpoint"
+            case_calls.append(label)
+            try:
+                response = await self.transport.handle_async_request(request)
+            except httpx.RequestError:
+                self.statuses[f"{label}:transport_error"] += 1
+                raise
+            self.statuses[f"{label}:{response.status_code}"] += 1
+            return response
+
+        async def aclose(self):
+            print(json.dumps({"provider_http_status": self.statuses}, sort_keys=True), flush=True)
+            await self.transport.aclose()
 
     if not live:
         url = "https://www.ox.ac.uk/students/graduation/certificates"
@@ -124,7 +140,7 @@ async def main():
         settings = replace(settings, providers=ProviderSettings("synthetic-exa", "synthetic-openai", "gpt-6-luna",
                                                                 500_000, 30, 120_000))
     assert settings.providers is not None
-    transport = CountingTransport(trust_env=False) if live else httpx.MockTransport(fake)
+    transport = CountingTransport(httpx.AsyncHTTPTransport(trust_env=False) if live else httpx.MockTransport(fake))
     app = create_app(settings, provider_transport=transport)
     async with app.router.lifespan_context(app), httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url=origin, headers={"Origin": origin},
@@ -212,6 +228,7 @@ async def main():
             if outcome == "WAIT_FOR_AWARD":
                 assert plan["primaryAction"]["url"].startswith("https://www.utwente.nl/")
         assert len(case_calls) == 15, len(case_calls)
+        assert transport.statuses == {"exa_search:200": 5, "exa_contents:200": 5, "openai:200": 5}
     print("Six public-policy cases, cold and warm resolution, clarification ownership and deletion passed")
     print(json.dumps({"policy_evaluation": observations}, ensure_ascii=False))
 
