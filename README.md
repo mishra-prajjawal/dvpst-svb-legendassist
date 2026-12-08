@@ -36,7 +36,8 @@ the bounded local workload after the browser tests.
 
 The [provider staging procedure](docs/provider-staging.md) covers the
 four-institution, six-case pilot with fake providers and the separately
-metered live smoke. The [release guide](docs/release.md) shows how to
+metered live smoke. The [corpus pilot](docs/corpus-pilot.md) covers the
+25-institution discovery run. The [release guide](docs/release.md) shows how to
 configure the owner-gated Railway and Vercel workflow.
 
 ## Lighthouse verification

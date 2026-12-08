@@ -25,4 +25,4 @@ jobs:
         working-directory: apps/web
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
-      - run: VERIFY_STAGING_SQL=1 VERIFY_PROVIDER_CASES=1 make verify-web
+      - run: VERIFY_STAGING_SQL=1 VERIFY_PROVIDER_CASES=1 VERIFY_CORPUS_PILOT=1 make verify-web

@@ -104,32 +104,33 @@ def confirmed_cost(kind: str, response: dict) -> int | None:
     return None
 
 
+async def post_json(client: httpx.AsyncClient, url: str, key: str, body: dict) -> dict:
+    try:
+        async with asyncio.timeout(12):
+            async with client.stream("POST", url, json=body, headers={
+                "Authorization": f"Bearer {key}", "Accept-Encoding": "identity",
+            }) as response:
+                if response.status_code != 200 or response.headers.get("Content-Encoding", "identity") != "identity":
+                    raise ProviderUnavailable
+                payload = bytearray()
+                async for chunk in response.aiter_raw(chunk_size=8192):
+                    if len(payload) + len(chunk) > MAX_RESPONSE:
+                        raise ProviderUnavailable
+                    payload.extend(chunk)
+                value = json.loads(payload)
+                if not isinstance(value, dict):
+                    raise ProviderUnavailable
+                return value
+    except (httpx.HTTPError, ValueError, TimeoutError, RecursionError):
+        raise ProviderUnavailable from None
+
+
 class Providers:
     def __init__(self, client: httpx.AsyncClient, exa_key: str, openai_key: str, model: str):
         self.client = client
         self.exa_key = exa_key
         self.openai_key = openai_key
         self.model = model
-
-    async def post(self, url: str, key: str, body: dict) -> dict:
-        try:
-            async with asyncio.timeout(12):
-                async with self.client.stream("POST", url, json=body, headers={
-                    "Authorization": f"Bearer {key}", "Accept-Encoding": "identity",
-                }) as response:
-                    if response.status_code != 200 or response.headers.get("Content-Encoding", "identity") != "identity":
-                        raise ProviderUnavailable
-                    payload = bytearray()
-                    async for chunk in response.aiter_raw(chunk_size=8192):
-                        if len(payload) + len(chunk) > MAX_RESPONSE:
-                            raise ProviderUnavailable
-                        payload.extend(chunk)
-                    value = json.loads(payload)
-                    if not isinstance(value, dict):
-                        raise ProviderUnavailable
-                    return value
-        except (httpx.HTTPError, ValueError, TimeoutError, RecursionError):
-            raise ProviderUnavailable from None
 
     async def discover(self, target: Target, dispatch: Dispatch) -> Page | None:
         canonical = canonical_url(target.canonical_url)
@@ -140,7 +141,7 @@ class Providers:
         else:
             stage = "application requirements" if target.stage == Stage.APPLICATION else "final enrolment documents"
             query = f"{target.name} master's {stage} degree certificate provisional graduation confirmation"
-        result = await dispatch("exa_search", SEARCH_MAX, 0, lambda: self.post(SEARCH_URL, self.exa_key, {
+        result = await dispatch("exa_search", SEARCH_MAX, 0, lambda: post_json(self.client, SEARCH_URL, self.exa_key, {
             "query": query, "type": "lite", "numResults": 5,
             "includeDomains": [canonical.removeprefix("https://")],
         }))
@@ -150,7 +151,7 @@ class Providers:
             for row in matches[:5]
         ):
             return None
-        loaded = await dispatch("exa_contents", CONTENTS_MAX, 0, lambda: self.post(CONTENTS_URL, self.exa_key, {
+        loaded = await dispatch("exa_contents", CONTENTS_MAX, 0, lambda: post_json(self.client, CONTENTS_URL, self.exa_key, {
             "urls": [target.canonical_url], "text": {"maxCharacters": MAX_PAGE_CHARS},
             "maxAgeHours": 0, "livecrawlTimeout": 8500,
         }))
@@ -194,7 +195,7 @@ class Providers:
         bound = len(json.dumps(body, ensure_ascii=False).encode()) + body["max_output_tokens"] + 128
         if bound > 12000:
             return ()
-        result = await dispatch("openai", MODEL_MAX, bound, lambda: self.post(RESPONSES_URL, self.openai_key, body))
+        result = await dispatch("openai", MODEL_MAX, bound, lambda: post_json(self.client, RESPONSES_URL, self.openai_key, body))
         if result.get("status") != "completed" or not isinstance(result.get("output"), list):
             return ()
         messages = [item for item in result["output"] if isinstance(item, dict) and item.get("type") == "message"]

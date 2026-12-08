@@ -1,0 +1,534 @@
+{
+  "release": {
+    "version": "v2.16",
+    "registry_version": 216,
+    "zenodo_record": 24378467,
+    "json_filename": "v2.16-2026-11-19-ror-data.json",
+    "sha256": "40bdfe53bcf8c5216ce9f1af35ab07b4851aa6083738654ac6c570834f98136b",
+    "license": "CC0-1.0"
+  },
+  "organizations": [
+    {
+      "ror": "https://ror.org/052gg0110",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Oxford",
+        "country": "GB",
+        "city": "Oxford",
+        "continent": "EU",
+        "aliases": [
+          "Oxford University",
+          "Prifysgol Rhydychen"
+        ],
+        "website_hosts": [
+          "www.ox.ac.uk"
+        ]
+      },
+      "institution_id": "00000000-0000-0000-0001-000000000001"
+    },
+    {
+      "ror": "https://ror.org/006hf6230",
+      "languages": [
+        "en",
+        "nl"
+      ],
+      "registry": {
+        "name": "University of Twente",
+        "country": "NL",
+        "city": "Enschede",
+        "continent": "EU",
+        "aliases": [
+          "Universiteit Twente"
+        ],
+        "website_hosts": [
+          "www.utwente.nl"
+        ]
+      },
+      "institution_id": "00000000-0000-0000-0001-000000000002"
+    },
+    {
+      "ror": "https://ror.org/013meh722",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Cambridge",
+        "country": "GB",
+        "city": "Cambridge",
+        "continent": "EU",
+        "aliases": [
+          "Cambridge University",
+          "Prifysgol Caergrawnt",
+          "The Chancellor, Masters, and Scholars of the University of Cambridge"
+        ],
+        "website_hosts": [
+          "www.cam.ac.uk"
+        ]
+      },
+      "institution_id": "00000000-0000-0000-0001-000000000003"
+    },
+    {
+      "ror": "https://ror.org/05a28rw58",
+      "languages": [
+        "en",
+        "de"
+      ],
+      "registry": {
+        "name": "ETH Zurich",
+        "country": "CH",
+        "city": "Zurich",
+        "continent": "EU",
+        "aliases": [
+          "ETH",
+          "ETH Hönggerberg",
+          "ETH Zentrum",
+          "ETH Zuerich",
+          "ETH Zürich",
+          "ETH di Zurigo",
+          "ETH-Zürich",
+          "ETHZ",
+          "Eidgenoessische Technische Hochschule Zuerich",
+          "Eidgenössische Technische Hochschule Zürich",
+          "Politecnico Federale di Zurigo",
+          "Swiss Federal Institute of Technology Zurich",
+          "Swiss Federal Institute of Technology in Zurich",
+          "École Polytechnique Fédérale de Zurich"
+        ],
+        "website_hosts": [
+          "ethz.ch"
+        ]
+      },
+      "institution_id": "00000000-0000-0000-0001-000000000004"
+    },
+    {
+      "ror": "https://ror.org/03dbr7087",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Toronto",
+        "country": "CA",
+        "city": "Toronto",
+        "continent": "NA",
+        "aliases": [
+          "U of T",
+          "Université de Toronto",
+          "UofT"
+        ],
+        "website_hosts": [
+          "www.utoronto.ca"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/03nawhv43",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of California, Riverside",
+        "country": "US",
+        "city": "Riverside",
+        "continent": "NA",
+        "aliases": [
+          "UC Riverside",
+          "UCR",
+          "Universidad de California en Riverside",
+          "Université de Californie à Riverside"
+        ],
+        "website_hosts": [
+          "www.ucr.edu"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/0293rh119",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Oregon",
+        "country": "US",
+        "city": "Eugene",
+        "continent": "NA",
+        "aliases": [
+          "UO",
+          "Universidad de Oregón"
+        ],
+        "website_hosts": [
+          "www.uoregon.edu"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/03v76x132",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "Yale University",
+        "country": "US",
+        "city": "New Haven",
+        "continent": "NA",
+        "aliases": [
+          "Collegiate School",
+          "Universidad Yale",
+          "Yale College"
+        ],
+        "website_hosts": [
+          "www.yale.edu"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/03rmrcq20",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of British Columbia",
+        "country": "CA",
+        "city": "Vancouver",
+        "continent": "NA",
+        "aliases": [
+          "UBC",
+          "Université de la colombie-britannique"
+        ],
+        "website_hosts": [
+          "www.ubc.ca"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/01tgyzw49",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "National University of Singapore",
+        "country": "SG",
+        "city": "Singapore",
+        "continent": "AS",
+        "aliases": [
+          "King Edward VII College of Medicine",
+          "NUS",
+          "Universiti Kebangsaan Singapura",
+          "University of Malaya",
+          "சிங்கப்பூர் தேசியப் பல்கலைக்கழகம்",
+          "新加坡国立大学"
+        ],
+        "website_hosts": [
+          "www.nus.edu.sg"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/057zh3y96",
+      "languages": [
+        "en",
+        "ja"
+      ],
+      "registry": {
+        "name": "The University of Tokyo",
+        "country": "JP",
+        "city": "Tokyo",
+        "continent": "AS",
+        "aliases": [
+          "Todai",
+          "Tōkyō Daigaku",
+          "UT",
+          "UTokyo",
+          "とうきょうだいがく",
+          "トウキョウダイガク",
+          "東京大学"
+        ],
+        "website_hosts": [
+          "www.u-tokyo.ac.jp"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/04h9pn542",
+      "languages": [
+        "en",
+        "ko"
+      ],
+      "registry": {
+        "name": "Seoul National University",
+        "country": "KR",
+        "city": "Seoul",
+        "continent": "AS",
+        "aliases": [
+          "SNU",
+          "Seoul Daehakgyo",
+          "서울대학교"
+        ],
+        "website_hosts": [
+          "www.snu.ac.kr"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/02qyf5152",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "Indian Institute of Technology Bombay",
+        "country": "IN",
+        "city": "Mumbai",
+        "continent": "AS",
+        "aliases": [
+          "IIT Bombay",
+          "IITB",
+          "Institut indien de technologie de bombay",
+          "भारतीय तंत्रज्ञान संस्था, मुंबई",
+          "भारतीय प्रौद्योगिकी संस्थान मुम्बई",
+          "ਇੰਡੀਅਨ ਇੰਸਟੀਚਿਊਟ ਆਫ਼ ਟੈਕਨਾਲੋਜੀ",
+          "இந்திய தொழில்நுட்பக் கழகம் மும்பை",
+          "ఐఐటీ బాంబే",
+          "ഇന്ത്യൻ ഇൻസ്റ്റിറ്റ്യൂട്ട് ഓഫ് ടെക്നോളജി ബോംബെ"
+        ],
+        "website_hosts": [
+          "www.iitb.ac.in"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/01tmp8f25",
+      "languages": [
+        "en",
+        "es"
+      ],
+      "registry": {
+        "name": "Universidad Nacional Autónoma de México",
+        "country": "MX",
+        "city": "Mexico City",
+        "continent": "NA",
+        "aliases": [
+          "National Autonomous University of Mexico",
+          "UNAM"
+        ],
+        "website_hosts": [
+          "www.unam.mx"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/036rp1748",
+      "languages": [
+        "en",
+        "pt"
+      ],
+      "registry": {
+        "name": "Universidade de São Paulo",
+        "country": "BR",
+        "city": "São Paulo",
+        "continent": "SA",
+        "aliases": [
+          "USP",
+          "Universidade de Sao Paulo",
+          "University of Sao Paulo",
+          "University of São Paulo"
+        ],
+        "website_hosts": [
+          "www5.usp.br"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/047gc3g35",
+      "languages": [
+        "en",
+        "es"
+      ],
+      "registry": {
+        "name": "Universidad de Chile",
+        "country": "CL",
+        "city": "Santiago",
+        "continent": "SA",
+        "aliases": [
+          "Uchile",
+          "University of Chile"
+        ],
+        "website_hosts": [
+          "uchile.cl"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/0081fs513",
+      "languages": [
+        "en",
+        "es"
+      ],
+      "registry": {
+        "name": "Universidad de Buenos Aires",
+        "country": "AR",
+        "city": "Buenos Aires",
+        "continent": "SA",
+        "aliases": [
+          "UBA",
+          "University of Buenos Aires",
+          "Università di Buenos Aires",
+          "Université de Buenos Aires"
+        ],
+        "website_hosts": [
+          "www.uba.ar"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/048cwvf49",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of South Africa",
+        "country": "ZA",
+        "city": "Pretoria",
+        "continent": "AF",
+        "aliases": [
+          "UNISA",
+          "Universiteit van Suid-Afrika",
+          "University of the Cape of Good Hope"
+        ],
+        "website_hosts": [
+          "www.unisa.ac.za"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/03p74gp79",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Cape Town",
+        "country": "ZA",
+        "city": "Rondebosch",
+        "continent": "AF",
+        "aliases": [
+          "South African College",
+          "UCT",
+          "Universiteit van Kaapstad",
+          "iYunivesithi yaseKapa"
+        ],
+        "website_hosts": [
+          "uct.ac.za"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/01r22mr83",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Ghana",
+        "country": "GH",
+        "city": "Accra",
+        "continent": "AF",
+        "aliases": [],
+        "website_hosts": [
+          "www.ug.edu.gh"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/02y9nww90",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Nairobi",
+        "country": "KE",
+        "city": "Nairobi",
+        "continent": "AF",
+        "aliases": [
+          "Chuo Kikuu cha Nairobi",
+          "UON"
+        ],
+        "website_hosts": [
+          "www.uonbi.ac.ke"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/01ej9dk98",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "The University of Melbourne",
+        "country": "AU",
+        "city": "Melbourne",
+        "continent": "OC",
+        "aliases": [
+          "Melbourne University",
+          "University of Melbourne"
+        ],
+        "website_hosts": [
+          "www.unimelb.edu.au"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/019wvm592",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "Australian National University",
+        "country": "AU",
+        "city": "Canberra",
+        "continent": "OC",
+        "aliases": [
+          "ANU"
+        ],
+        "website_hosts": [
+          "www.anu.edu.au"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/03b94tp07",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "University of Auckland",
+        "country": "NZ",
+        "city": "Auckland",
+        "continent": "OC",
+        "aliases": [
+          "UoA",
+          "Waipapa Taumata Rau"
+        ],
+        "website_hosts": [
+          "www.auckland.ac.nz"
+        ]
+      }
+    },
+    {
+      "ror": "https://ror.org/0040r6f76",
+      "languages": [
+        "en"
+      ],
+      "registry": {
+        "name": "Victoria University of Wellington",
+        "country": "NZ",
+        "city": "Wellington",
+        "continent": "OC",
+        "aliases": [
+          "Te Herenga Waka"
+        ],
+        "website_hosts": [
+          "www.wgtn.ac.nz"
+        ]
+      }
+    }
+  ]
+}

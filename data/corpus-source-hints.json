@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-08",
+  "sources": [
+    {"ror": "https://ror.org/052gg0110", "role": "issuer", "url": "https://www.ox.ac.uk/students/graduation/certificates"},
+    {"ror": "https://ror.org/013meh722", "role": "issuer", "url": "https://student-registry-help.admin.cam.ac.uk/hc/en-gb/articles/18970420434962-I-have-just-completed-my-studies-can-I-get-a-provisional-degree-certificate"},
+    {"ror": "https://ror.org/05a28rw58", "role": "recipient", "url": "https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html"},
+    {"ror": "https://ror.org/006hf6230", "role": "recipient", "url": "https://www.utwente.nl/en/education/student-services/upcoming-students/enrolment/admission-enrolment-documents/"},
+    {"ror": "https://ror.org/0293rh119", "role": "issuer", "url": "https://registrar.uoregon.edu/graduation/degree-verification"},
+    {"ror": "https://ror.org/03nawhv43", "role": "issuer", "url": "https://registrar.ucr.edu/grades-records/enrollment-verification"},
+    {"ror": "https://ror.org/03v76x132", "role": "recipient", "url": "https://gsas.yale.edu/admissions/phdmasters-application-process/admissions-frequently-asked-questions/transcript-faqs"},
+    {"ror": "https://ror.org/057zh3y96", "role": "recipient", "url": "https://t-cens.t.u-tokyo.ac.jp/guidance_information/?id=documents"},
+    {"ror": "https://ror.org/01tmp8f25", "role": "issuer", "url": "https://case.unam.mx/tramites/constancia-de-titulo-o-grado-en-tramite"},
+    {"ror": "https://ror.org/01ej9dk98", "role": "issuer", "url": "https://students.unimelb.edu.au/course-admin/academic-transcripts-and-statements/evidence-of-qualification"}
+  ]
+}

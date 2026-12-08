@@ -293,4 +293,16 @@ for pid in "${pids[@]}"; do wait "$pid"; done
 rm -f -- "$temp"/budget-*
 printf '%s\n' 'Lease fencing and concurrent provider budget checks passed'
 
+if [[ ${VERIFY_CORPUS_PILOT:-} == 1 ]]; then
+    python3 scripts/corpus-pilot.py sql | race_pg
+    python3 scripts/corpus-pilot.py sql | race_pg
+    pg -v "local_pass=$(< "$VERIFY_API_FILE")" <<'SQL'
+CREATE ROLE credevia_corpus_test LOGIN PASSWORD :'local_pass';
+GRANT credevia_ingest TO credevia_corpus_test;
+SQL
+    "${compose[@]}" run --no-deps -T --rm -e PGHOST=db -e PGDATABASE=fresh -e PGUSER=credevia_corpus_test \
+        --entrypoint sh api -c 'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
+        < apps/api/tests/corpus_pilot.py
+fi
+
 exit "$((qualification_status || ${browser_status:-0}))"
