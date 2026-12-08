@@ -5,6 +5,15 @@ const webOrigin = process.env.TEST_WEB_ORIGIN ?? "http://localhost:13000";
 const apiOrigin = process.env.TEST_API_ORIGIN ?? "http://localhost:18000";
 
 async function authenticatePreview(context: BrowserContext) {
+  const modalToken = process.env.TEST_MODAL_CONNECT_TOKEN;
+  if (modalToken) {
+    if (new URL(webOrigin).protocol !== "https:" || apiOrigin !== `${webOrigin}/api`) {
+      throw new Error("Modal browser tests require a single HTTPS origin");
+    }
+    await context.addCookies([{ name: "_modal_connect_token", value: modalToken, url: webOrigin, secure: true, httpOnly: true }]);
+    return;
+  }
+  if (apiOrigin === `${webOrigin}/api` && webOrigin === "http://localhost:8080") return;
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (webOrigin === "http://localhost:13000") return;
   if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(webOrigin) || !secret) throw new Error("Protected preview settings required");
@@ -81,7 +90,7 @@ test("keyboard search, private plan, export and atomic revocation", async ({ pag
   await expect(page.getByRole("status")).toContainText("Your plan was cleared");
   await recipient.reload();
   await expect(recipient.getByRole("heading", { name: "This shared plan is unavailable" })).toBeVisible();
-  expect([...destinations].filter((host) => ![webOrigin, apiOrigin].includes(host))).toEqual([]);
+  expect([...destinations].filter((host) => ![webOrigin, new URL(apiOrigin).origin].includes(host))).toEqual([]);
   await recipientContext.close();
 });
 

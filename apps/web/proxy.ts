@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const api = process.env.NEXT_PUBLIC_API_BASE_URL;
-  const origin = api ? new URL(api).origin : "";
+  const origin = api && api !== "/api" ? new URL(api).origin : "";
   const development = process.env.NODE_ENV === "development";
   const policy = [
     "default-src 'self'",

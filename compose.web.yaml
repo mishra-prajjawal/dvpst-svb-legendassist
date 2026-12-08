@@ -3,14 +3,14 @@ services:
     networks: [default, browser]
     ports: ["127.0.0.1:18000:8000"]
     environment:
-      ALLOWED_ORIGINS: http://localhost:13000
+      ALLOWED_ORIGINS: ${VERIFY_WEB_ORIGIN:-http://localhost:13000}
   web:
     networks: [browser]
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://localhost:18000
+        NEXT_PUBLIC_API_BASE_URL: ${VERIFY_WEB_API_BASE:-http://localhost:18000}
     cpus: 0.15
     mem_limit: 384m
     ports: ["127.0.0.1:13000:3000"]

@@ -71,7 +71,7 @@ def main():
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         results = list(executor.map(measure, range(args.requests)))
-    totals = Counter(f"{operation}:{status}" for operation, status, _, _ in results)
+    totals = Counter(f"{operation}:{status}" for operation, status, _ in results)
     latency = {}
     for operation in ("job-create", "job-read"):
         accepted = [ms for name, status, ms in results if name == operation and status == "accepted"]

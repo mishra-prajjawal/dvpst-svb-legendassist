@@ -1,4 +1,4 @@
-name: Verify and deploy
+name: Verify
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 on:
@@ -6,11 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      ledger_case:
-        description: Approved CI/CD ledger case identifier
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -30,76 +25,3 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
       - run: VERIFY_STAGING_SQL=1 make verify-web
-  deploy:
-    needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ENABLE_STAGING_DEPLOY == 'true'
-    environment: staging
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    concurrency:
-      group: deploy-staging
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Cache npm downloads
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: ~/.npm/_cacache
-          key: npm-deploy-${{ runner.os }}-${{ hashFiles('apps/web/package-lock.json') }}-${{ vars.RAILWAY_CLI_VERSION }}-${{ vars.VERCEL_CLI_VERSION }}
-      - name: Install pinned deployment CLIs
-        env:
-          RAILWAY_CLI_VERSION: ${{ vars.RAILWAY_CLI_VERSION }}
-          VERCEL_CLI_VERSION: ${{ vars.VERCEL_CLI_VERSION }}
-        run: |
-          [[ $RAILWAY_CLI_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ $VERCEL_CLI_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          npm install --prefix "$RUNNER_TEMP/deploy-cli" --no-audit --no-fund \
-            "@railway/cli@$RAILWAY_CLI_VERSION" "vercel@$VERCEL_CLI_VERSION"
-          echo "$RUNNER_TEMP/deploy-cli/node_modules/.bin" >> "$GITHUB_PATH"
-      - run: npm ci --no-audit --no-fund
-        working-directory: apps/web
-      - name: Check approved rehearsal reference
-        env:
-          LEDGER_CASE: ${{ inputs.ledger_case }}
-        run: |
-          [[ $LEDGER_CASE =~ ^[A-Za-z0-9_-]{1,64}$ ]]
-          printf 'Staging ledger case %s\n' "$LEDGER_CASE"
-      - name: Prepare isolated staging database
-        env:
-          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
-          DATABASE_CA_PEM: ${{ secrets.DATABASE_CA_PEM }}
-        run: |
-          command -v psql >/dev/null || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
-          python3 scripts/migrate-staging.py
-      - name: Build and deploy protected staging candidate
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
-          API_ORIGIN: ${{ vars.API_ORIGIN }}
-          STAGING_WEB_ORIGIN: ${{ vars.STAGING_WEB_ORIGIN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: bash scripts/deploy.sh staging
-      - name: Exercise hosted API isolation and replay
-        env:
-          TEST_API_ORIGIN: ${{ vars.API_ORIGIN }}
-          TEST_ORIGIN: ${{ vars.STAGING_WEB_ORIGIN }}
-          TEST_PASSWORD: ${{ secrets.TEST_DEMO_PASSWORD }}
-        run: python3 apps/api/tests/http_test.py
-      - name: Install Chromium for hosted browser smoke
-        working-directory: apps/web
-        run: npx playwright install --with-deps chromium
-      - name: Exercise protected browser journey
-        working-directory: apps/web
-        env:
-          TEST_API_ORIGIN: ${{ vars.API_ORIGIN }}
-          TEST_WEB_ORIGIN: ${{ vars.STAGING_WEB_ORIGIN }}
-          TEST_DEMO_PASSWORD: ${{ secrets.TEST_DEMO_PASSWORD }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: npm test

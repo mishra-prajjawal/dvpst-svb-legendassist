@@ -206,3 +206,13 @@ Vercel, Aiven, or Modal resources were modified and no hosted charges were
 incurred. The stage role and access setup, hosted recovery, and both open
 performance gates remain pending. See the
 [operator runbook](staging-rehearsal.md).
+
+## 2026-12-08 · Leg 6 Modal preview and qualification
+
+Local Compose supersedes the hosted staging plan from Leg 5. GitHub Actions
+runs verification only. The Modal preview build uses a same-origin API
+prefix and a dedicated gateway. The application's demo bearer is separate
+from Modal's access cookie. The qualification VM uses the committed archive,
+pinned browser tooling and separate browser and API timings. The legacy short
+workload now reads its three-field result tuples correctly. Hosted test usage
+is reserved separately for preview and qualification.

@@ -1,76 +1,194 @@
-"""Prepare one approved, time-limited Modal VM from a committed candidate."""
+"""Run a protected preview or qualification on a disposable Modal VM."""
 import argparse
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import os
 from pathlib import Path
+import secrets
+import shlex
 import subprocess
 import tempfile
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 1800
+RESOURCES = {"preview": (1, 4096), "qualify": (3, 12288)}
+ARCHIVE_PATHS = ["Dockerfile.modal", "Dockerfile.verify", ".dockerignore", "Makefile", "compose.yaml",
+                 "compose.backend.yaml", "compose.web.yaml", "apps", "contracts", "data", "scripts"]
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def probe(url, headers=None):
+    try:
+        with build_opener(NoRedirects()).open(Request(url, headers=headers or {}), timeout=15) as response:
+            return response.status
+    except HTTPError as error:
+        error.close()
+        return error.code
+
+
+def credentials(sandbox):
+    access = sandbox.create_connect_token(port=8080)
+    url = urlsplit(access.url)
+    if url.scheme != "https" or not url.hostname or url.username or url.query or url.fragment:
+        raise RuntimeError("Invalid Modal preview endpoint")
+    return access
+
+
+def open_browser(access):
+    opener = shlex.split(os.environ.get("BROWSER", ""))
+    if not opener:
+        raise RuntimeError("Configure BROWSER in the operator terminal and reopen by sandbox ID")
+    query = urlencode({"_modal_connect_token": access.token})
+    try:
+        completed = subprocess.run(
+            [*opener, access.url.rstrip("/") + "/?" + query],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise RuntimeError("Browser opener failed. Reopen from the operator terminal by sandbox ID") from None
+    if completed.returncode:
+        raise RuntimeError("Browser opener failed. Reopen from the operator terminal by sandbox ID")
+
+
+def browser_smoke(access, password):
+    web = access.url.rstrip("/")
+    if probe(web + "/example") not in (401, 403, 404):
+        raise RuntimeError("Modal preview did not reject an unauthenticated request")
+    cookie = {"Cookie": "_modal_connect_token=" + access.token}
+    if probe(web + "/example", cookie) != 200 or probe(web + "/api/v1/institutions?q=Synthetic", cookie) != 200:
+        raise RuntimeError("Protected app or its API did not respond")
+    env = {**os.environ, "TEST_WEB_ORIGIN": web, "TEST_API_ORIGIN": web + "/api",
+           "TEST_MODAL_CONNECT_TOKEN": access.token, "TEST_DEMO_PASSWORD": password}
+    with tempfile.TemporaryDirectory() as results:
+        result = subprocess.run(["npm", "test", "--", "--output", results], cwd=ROOT / "apps/web", env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=240)
+    if result.returncode:
+        raise RuntimeError("Protected browser journey failed")
+    print("Protected Chromium journey passed", flush=True)
+
+
+def create_archive(commit, directory):
+    archive = directory / "candidate.tar"
+    tracking = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit, "--", *ARCHIVE_PATHS],
+                                       cwd=ROOT, text=True).splitlines()
+    required = {"Dockerfile.modal", "apps/api/Dockerfile", "scripts/modal-vm.sh", "apps/api/tests/benchmark.sql"}
+    blocked = {".git", ".venv", "venv", "node_modules", ".next", "test-results", "artifacts", "temp_inst"}
+    if not required.issubset(tracking) or any(
+        any(part in blocked or part.startswith(".env") or part.endswith(".env") for part in Path(path).parts)
+        for path in tracking
+    ):
+        raise RuntimeError("Candidate must contain the verification files and exclude secrets and generated artifacts")
+    with archive.open("wb") as output:
+        subprocess.run(["git", "archive", commit, "--", *ARCHIVE_PATHS], cwd=ROOT, stdout=output, check=True)
+    dockerfile = directory / "Dockerfile"
+    dockerfile.write_bytes(subprocess.check_output(["git", "show", f"{commit}:Dockerfile.modal"], cwd=ROOT))
+    return dockerfile, archive
+
+
+def launch(args):
+    import modal
+    from modal.stream_type import StreamType
+
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}"], cwd=ROOT, text=True,
+    ).strip()
+    if args.mode == "preview" and subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+    ).strip() != commit:
+        raise RuntimeError("Check out the candidate before running its browser smoke")
+
+    cores, mib = RESOURCES[args.mode]
+    with tempfile.TemporaryDirectory() as directory:
+        dockerfile, archive = create_archive(commit, Path(directory))
+        image = modal.Image.from_dockerfile(dockerfile).add_local_file(archive, "/candidate.tar")
+        app = modal.App.lookup("credevia-test", create_if_missing=True)
+        sandbox = modal.Sandbox.create(
+            "dockerd", image=image, app=app, name=f"{args.mode}-{args.run_id}",
+            runtime="vm", cpu=(cores, cores), memory=(mib, mib), timeout=TIMEOUT,
+            tags={"test_run": args.run_id, "commit": commit, "mode": args.mode},
+            readiness_probe=modal.Probe.with_exec("docker", "info", interval_ms=1000),
+        )
+        handed_off = False
+        try:
+            print(f"Sandbox {sandbox.object_id} started for {commit}", flush=True)
+            expiry = datetime.now(timezone.utc) + timedelta(seconds=TIMEOUT)
+            sandbox.wait_until_ready()
+            env = {"VERIFY_CANDIDATE_SHA": commit}
+            password = ""
+            if args.mode == "preview":
+                access = credentials(sandbox)
+                env.update(VERIFY_WEB_ORIGIN=access.url.rstrip("/"), VERIFY_PREVIEW_PASSWORD=secrets.token_hex(24))
+                password = env["VERIFY_PREVIEW_PASSWORD"]
+            process = sandbox.exec(
+                "bash", "-ec", "mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
+                f"cd /candidate; bash scripts/modal-vm.sh {args.mode}",
+                timeout=TIMEOUT, env=env, stderr=StreamType.STDOUT,
+            )
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                if args.mode == "preview" and line.strip() == "Preview ready on port 8080":
+                    browser_smoke(access, password)
+                    fd, path = tempfile.mkstemp(prefix="credevia-demo-")
+                    with os.fdopen(fd, "w") as secret_file:
+                        secret_file.write(password + "\n")
+                    print(f"Demo passphrase file: {path}. VM deadline: {expiry.isoformat()}.", flush=True)
+                    try:
+                        open_browser(access)
+                        print("Modal preview dispatched to browser.", flush=True)
+                    except RuntimeError as exc:
+                        print(str(exc), flush=True)
+                    handed_off = True
+                    sandbox.detach()
+                    return 0
+            status = process.wait()
+            return (status or 1) if args.mode == "preview" else status
+        finally:
+            if not handed_off:
+                sandbox.terminate()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", nargs="?", choices=(*RESOURCES, "open", "stop"), default="qualify")
     parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--sandbox-id")
     parser.add_argument("--run-id")
     parser.add_argument("--approved-reservation", type=Decimal)
     parser.add_argument("--remaining-testing-budget", type=Decimal)
     args = parser.parse_args()
-    compute = TIMEOUT * (3 * Decimal("0.00003942") + 12 * Decimal("0.00000667"))
-    print(f"30-minute maximum VM compute estimate: ${compute:.2f}. Run reservation: $1.00.", flush=True)
+    if args.mode in {"open", "stop"}:
+        if not args.sandbox_id:
+            parser.error("Supply --sandbox-id")
+        import modal
+
+        sandbox = modal.Sandbox.from_id(args.sandbox_id)
+        if args.mode == "open":
+            open_browser(credentials(sandbox))
+        else:
+            sandbox.terminate()
+        return 0
+
+    cores, mib = RESOURCES[args.mode]
+    compute = TIMEOUT * (cores * Decimal("0.00003942") + mib * Decimal("0.00000667") / 1024)
+    print(f"{args.mode}: 30-minute VM compute estimate ${compute:.2f}. Run reservation $1.00.", flush=True)
     if args.approved_reservation is None:
-        return
+        return 0
     if (
-        not args.run_id or not args.run_id.isascii() or not args.run_id.isalnum()
+        not args.run_id or not args.run_id.isascii() or not args.run_id.isalnum() or len(args.run_id) > 35
         or args.approved_reservation != Decimal("1")
         or args.remaining_testing_budget is None or not args.remaining_testing_budget.is_finite()
         or not Decimal("1") <= args.remaining_testing_budget <= Decimal("12")
     ):
         parser.error("Supply the approved $1 ledger reservation, available allowance, and alphanumeric run ID.")
-
-    import modal
-    from modal.stream_type import StreamType
-
-    commit = subprocess.check_output(
-        ["git", "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}"],
-        cwd=ROOT, text=True,
-    ).strip()
-    with tempfile.TemporaryDirectory() as directory:
-        archive = Path(directory) / "candidate.tar"
-        files = ["Dockerfile.modal", "Dockerfile.verify", ".dockerignore", "Makefile", "compose.yaml",
-                 "compose.backend.yaml", "compose.web.yaml", "apps", "contracts", "data", "scripts"]
-        tracking = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit, "--", *files],
-                                           cwd=ROOT, text=True).splitlines()
-        required = {"Dockerfile.modal", "apps/api/Dockerfile", "scripts/modal-vm.sh", "apps/api/tests/benchmark.sql"}
-        if not required.issubset(tracking) or any(
-            any(part.startswith(".env") or part.endswith(".env") for part in Path(path).parts)
-            for path in tracking
-        ):
-            parser.error("The exact committed candidate must contain the verification files and no environment files.")
-        with archive.open("wb") as output:
-            subprocess.run(["git", "archive", commit, "--", *files], cwd=ROOT, stdout=output, check=True)
-        dockerfile = Path(directory) / "Dockerfile"
-        dockerfile.write_bytes(subprocess.check_output(["git", "show", f"{commit}:Dockerfile.modal"], cwd=ROOT))
-        image = modal.Image.from_dockerfile(dockerfile).add_local_file(archive, "/candidate.tar")
-        app = modal.App.lookup("credevia-test", create_if_missing=True)
-        sandbox = modal.Sandbox.create(
-            "dockerd", image=image, app=app, name=f"leg4-{args.run_id}",
-            runtime="vm", cpu=(3, 3), memory=(12288, 12288), timeout=TIMEOUT,
-            tags={"test_run": args.run_id, "commit": commit},
-            readiness_probe=modal.Probe.with_exec("docker", "info", interval_ms=1000),
-        )
-        try:
-            sandbox.wait_until_ready()
-            process = sandbox.exec("bash", "-ec", "mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
-                                   "cd /candidate; bash scripts/modal-vm.sh",
-                                   timeout=TIMEOUT - 60, env={"VERIFY_CANDIDATE_SHA": commit},
-                                   stderr=StreamType.STDOUT)
-            for line in process.stdout:
-                print(line, end="", flush=True)
-            raise SystemExit(process.wait())
-        finally:
-            sandbox.terminate()
+    return launch(args)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

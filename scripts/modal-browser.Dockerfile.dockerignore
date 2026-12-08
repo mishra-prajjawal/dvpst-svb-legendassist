@@ -1,0 +1,10 @@
+**
+!apps/
+!apps/web/
+!apps/web/package.json
+!apps/web/package-lock.json
+!apps/web/playwright.config.ts
+!apps/web/tests/
+!apps/web/tests/*.spec.ts
+!scripts/
+!scripts/verify-lighthouse.sh

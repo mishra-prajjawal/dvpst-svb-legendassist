@@ -10,3 +10,4 @@
 - Split job and stream code from onboarding, configured the local Inter fallback, and reduced private read authorization to one initial PostgreSQL round trip.
 - Added default-off Sentry error reporting, offline envelope checks, worker crash and restore drills, and a capped Modal qualification entry point.
 - Added the manual protected staging workflow, restricted migration replay and synthetic seed, deployment identity checks, and hosted smoke configuration.
+- Added a protected full-app Modal preview and separate qualification mode. GitHub Actions now verifies local staging without deploying it.

@@ -19,9 +19,8 @@ PostgreSQL, Valkey, and Kafka. `make verify-core` runs the PostgreSQL-only
 variant. `make verify-deploy` tests the deployment script with CLI stubs.
 Verification generates a disposable password and uses its own Compose project.
 
-The GitHub Actions workflow runs verification for pull requests and pushes.
-Staging and production jobs require deployable application targets and
-operator-configured environment settings. See the local `user_chat/` setup
+GitHub Actions runs verification for pull requests, pushes and manual runs.
+Staging runs locally with Docker Compose. See the local `user_chat/` setup
 guides and the [development record](docs/development-state.md).
 
 `make verify-backend` builds the Leg 2 API image and exercises migrations,
@@ -63,15 +62,7 @@ replays, with fresh admissions at most once per 40 seconds. The overload
 phase deliberately submits more fresh work. Record the reports for the
 CPU and memory profile actually tested.
 
-`python scripts/modal-qualify.py` prints the estimate without contacting Modal.
-Once the authorized reservation is recorded, pass the exact candidate
-`--commit`, ledger `--run-id`, `--approved-reservation 1` and
-`--remaining-testing-budget`. The launcher requires the committed test
-files and uploads a synthetic-only source archive. It stops the VM after
-verification or on timeout. Reconcile the ledger with Modal before a retry.
+## Modal preview and qualification
 
-## Private staging
-
-The staging workflow verifies a committed candidate before it can run against
-Railway, Vercel and the isolated Aiven database. See the
-[staging rehearsal and rollback runbook](docs/staging-rehearsal.md).
+The [Modal runbook](docs/staging-rehearsal.md) describes the protected
+full-app preview, resource-limited qualification, and test ledger.

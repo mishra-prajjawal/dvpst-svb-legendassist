@@ -20,11 +20,18 @@ cleanup() {
     status=$?
     if ((status)); then "${compose[@]}" logs --tail 25 api db >&2 || true; fi
     "${compose[@]}" down -v --remove-orphans >/dev/null || true
+    if [[ -n ${gateway_pid:-} ]]; then
+        kill "$gateway_pid" 2>/dev/null || true
+        wait "$gateway_pid" 2>/dev/null || true
+    fi
+    rm -rf -- "$temp/gateway"
     rm -f -- "$VERIFY_PG_FILE" "$VERIFY_API_FILE" "$temp"/budget-*
     rmdir -- "$temp"
     exit "$status"
 }
 trap cleanup EXIT
+trap "exit 130" INT
+trap "exit 143" TERM
 "${compose[@]}" build api
 if [[ ${VERIFY_WEB:-} == 1 ]]; then "${compose[@]}" build web; fi
 "${compose[@]}" up -d --wait --wait-timeout 120 db
@@ -65,7 +72,10 @@ pg -v "local_pass=$(< "$VERIFY_API_FILE")" <<'SQL'
 CREATE ROLE credevia_local LOGIN PASSWORD :'local_pass';
 GRANT credevia_api TO credevia_local;
 SQL
-password=$(openssl rand -hex 24)
+password=${VERIFY_PREVIEW_PASSWORD:-$(openssl rand -hex 24)}
+if [[ ${VERIFY_PREVIEW:-} == 1 ]]; then
+    [[ -n ${VERIFY_PREVIEW_PASSWORD:-} ]]
+fi
 VERIFY_DEMO_HASH=$(printf '%s' "$password" | "${compose[@]}" run --no-deps -T --rm --entrypoint python api -c \
     'from app.main import HASHER; import sys; print(HASHER.hash(sys.stdin.read()))')
 export VERIFY_DEMO_HASH
@@ -81,7 +91,7 @@ fi
 "${compose[@]}" exec -T api sh -c 'cat > /tmp/decisions.json' < data/fixtures/decisions.json
 "${compose[@]}" exec -T api python - < apps/api/tests/domain_test.py
 "${compose[@]}" exec -T api python - < apps/api/tests/reporting_test.py
-"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)" python - < apps/api/tests/http_test.py
+"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=${VERIFY_WEB_ORIGIN:-http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)}" python - < apps/api/tests/http_test.py
 if [[ ${VERIFY_API_TIMING:-} == 1 ]]; then
     test_origin=http://localhost:3000
     if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
@@ -94,7 +104,34 @@ if [[ ${VERIFY_WEB:-} == 1 ]]; then
     "${compose[@]}" up -d --wait --wait-timeout 120 web
     web_id=$("${compose[@]}" ps -q web)
     [[ $(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$web_id") == '150000000 402653184' ]]
-    (cd apps/web && TEST_DEMO_PASSWORD="$password" npm test)
+    if [[ ${VERIFY_PREVIEW:-} == 1 ]]; then
+        mkdir "$temp/gateway"
+        if [[ ${VERIFY_MODAL_PREVIEW:-} == 1 ]]; then
+            sed 's/listen 127.0.0.1:8080;/listen 8080;/' scripts/modal-preview.conf > "$temp/gateway/nginx.conf"
+        else
+            cp scripts/modal-preview.conf "$temp/gateway/nginx.conf"
+        fi
+        nginx -p "$temp/gateway/" -c "$temp/gateway/nginx.conf" -g 'daemon off;' &
+        gateway_pid=$!
+        curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/example >/dev/null
+        curl -fsS 'http://localhost:8080/api/v1/institutions?q=Synthetic' | grep 'Synthetic Issuer' >/dev/null
+        printf '%s\n' 'Preview ready on port 8080'
+        wait "$gateway_pid"
+        exit
+    fi
+    if [[ ${VERIFY_BROWSER_CONTAINER:-} == 1 ]]; then
+        export TEST_DEMO_PASSWORD="$password"
+        docker run --rm --network host -e TEST_DEMO_PASSWORD credevia-modal-browser npm test
+        unset TEST_DEMO_PASSWORD
+    else
+        (cd apps/web && TEST_DEMO_PASSWORD="$password" npm test)
+    fi
+    if [[ ${VERIFY_LIGHTHOUSE:-} == 1 ]]; then
+        docker run --rm --network host --ipc=host credevia-modal-browser sh -ec '
+            export CHROME_PATH=$(find /ms-playwright -path "*/chrome-linux64/chrome" | head -n 1)
+            export LIGHTHOUSE_CHROME_FLAGS="--headless --no-sandbox"
+            bash /workspace/scripts/verify-lighthouse.sh' || browser_status=$?
+    fi
     printf 'Web memory peak in bytes: '
     "${compose[@]}" exec -T web cat /sys/fs/cgroup/memory.peak
     if [[ ${VERIFY_LOAD:-} == 1 ]]; then
@@ -184,4 +221,4 @@ for pid in "${pids[@]}"; do wait "$pid"; done
 rm -f -- "$temp"/budget-*
 printf '%s\n' 'Lease fencing and concurrent provider budget checks passed'
 
-exit "$qualification_status"
+exit "$((qualification_status || ${browser_status:-0}))"

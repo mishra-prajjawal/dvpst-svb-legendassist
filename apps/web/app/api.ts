@@ -2,6 +2,7 @@ import * as v from "valibot";
 import type { components } from "../../../contracts/client";
 
 const origin = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+const sandboxPreview = origin === "/api";
 const institutionSchema = v.object({ id: v.string(), display_name: v.string(), city: v.string(), country: v.string() });
 export const institutionsSchema = v.array(institutionSchema);
 export const loginSchema = v.object({ expires_at: v.string(), token: v.string() });
@@ -17,11 +18,11 @@ export async function api(path: string, options: { token?: string; body?: unknow
   if (!origin) throw new ApiError(503);
   const { token, body, key, signal, stream } = options;
   const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token) headers[sandboxPreview ? "X-Credevia-Session" : "Authorization"] = `Bearer ${token}`;
   if (key) headers["Idempotency-Key"] = key;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(origin + path, {
-    headers, credentials: "omit", redirect: "error", cache: "no-store",
+    headers, credentials: sandboxPreview ? "same-origin" : "omit", redirect: "error", cache: "no-store",
     method: options.method ?? (body === undefined ? "GET" : "POST"),
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: stream ? signal : signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
