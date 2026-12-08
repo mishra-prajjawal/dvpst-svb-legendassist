@@ -1,0 +1,6 @@
+volumes:
+  db:
+    driver_opts:
+      type: none
+      o: bind
+      device: ${VERIFY_DB_DISK:?Requires an isolated disposable mount}/data

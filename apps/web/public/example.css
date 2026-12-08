@@ -1,0 +1,3 @@
+body{background:#fafaf7;color:#132638;font:1rem/1.6 system-ui,sans-serif;margin:0}
+header,main,footer{width:min(100% - 2.5rem,42rem);margin-inline:auto}
+header,footer{padding-block:1rem}main{padding-block:3rem}h1{font-size:clamp(1.875rem,1.5rem + 1vw,2.25rem);line-height:1.15;letter-spacing:-.035em}a{color:#125b58;text-underline-offset:.2em}.context{color:#516369}section{border-block:1px solid #d6e0df;padding-block:.65rem}li{margin-block:.4rem}

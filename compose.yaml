@@ -1,0 +1,83 @@
+services:
+  db:
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    environment:
+      POSTGRES_DB: credevia
+      POSTGRES_PASSWORD_FILE: /run/secrets/verify_pg
+    command: [postgres, -c, max_connections=20, -c, shared_buffers=128MB]
+    secrets: [verify_pg]
+    volumes: [db:/var/lib/postgresql/data]
+    cpus: ${VERIFY_DB_CPUS:-0.30}
+    cpuset: ${VERIFY_DB_CPUSET:-}
+    mem_limit: 1024m
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, postgres, -d, credevia]
+      interval: 2s
+      timeout: 2s
+      retries: 45
+  valkey:
+    image: valkey/valkey:8-alpine@sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7
+    profiles: [cache]
+    command: [valkey-server, --maxmemory, 512mb, --maxmemory-policy, allkeys-lru, --save, '', --appendonly, 'no']
+    cpus: ${VERIFY_VALKEY_CPUS:-0.10}
+    cpuset: ${VERIFY_VALKEY_CPUSET:-}
+    mem_limit: 1024m
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 2s
+      timeout: 2s
+      retries: 45
+  kafka:
+    image: apache/kafka:4.1.2@sha256:5cc2a2fd93fa2687b44015eee04fb2c3edd9e526bd64bf8bec5ff1e268772e0e
+    profiles: [streaming]
+    cpus: ${VERIFY_KAFKA_CPUS:-0.45}
+    cpuset: ${VERIFY_KAFKA_CPUSET:-}
+    mem_limit: 1024m
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /tmp/kraft-logs
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_MS: "259200000"
+      KAFKA_LOG_RETENTION_BYTES: "67108864"
+      KAFKA_LOG_SEGMENT_BYTES: "16777216"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx320m
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+    healthcheck:
+      test: [CMD-SHELL, 'bash -c "true </dev/tcp/127.0.0.1/9092"']
+      interval: 3s
+      timeout: 2s
+      retries: 60
+  verify:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: Dockerfile.verify
+      network: default
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: credevia
+      VERIFY_SHA: ${VERIFY_SHA:-unknown}
+      VERIFY_RUN_ID: ${VERIFY_RUN_ID:-local}
+    secrets: [verify_pg]
+    cpus: 0.15
+    mem_limit: 512m
+networks:
+  default:
+    internal: true
+volumes:
+  db:
+secrets:
+  verify_pg:
+    file: ${VERIFY_PG_FILE:?Run make verify to generate the local credential}

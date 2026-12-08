@@ -1,0 +1,22 @@
+services:
+  api:
+    build: ./apps/api
+    environment:
+      CREDEVIA_MODE: local
+      VERIFY_API_TIMING: ${VERIFY_API_TIMING:-0}
+      DATABASE_URL: postgresql://credevia_local@db/credevia
+      DEMO_PASSWORD_HASH: ${VERIFY_DEMO_HASH:-}
+      ALLOWED_ORIGINS: http://localhost:3000
+    entrypoint: [sh, -c, 'export PGPASSWORD="$$(cat /run/secrets/verify_api)"; exec uvicorn app.main:create_app --factory --host 0.0.0.0 --workers 1 --no-access-log --no-proxy-headers']
+    secrets: [verify_api]
+    cpus: ${VERIFY_API_CPUS:-0.55}
+    cpuset: ${VERIFY_API_CPUSET:-}
+    mem_limit: ${VERIFY_API_MEMORY:-500000000}
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8000/health/ready', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+secrets:
+  verify_api:
+    file: ${VERIFY_API_FILE:?Run make verify-backend}

@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+umask 077
+temp=$(mktemp -d)
+export VERIFY_PG_FILE="$temp/postgres"
+export VERIFY_API_FILE="$temp/api"
+openssl rand -hex 32 > "$VERIFY_PG_FILE"
+openssl rand -hex 32 > "$VERIFY_API_FILE"
+chmod 0444 "$VERIFY_PG_FILE" "$VERIFY_API_FILE"
+project="credevia-backend-${temp##*.}"
+compose=(docker compose --env-file /dev/null -f compose.yaml -f compose.backend.yaml -p "${project,,}")
+if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
+    compose+=(-f compose.web.yaml)
+fi
+if [[ -n ${VERIFY_DB_DISK:-} ]]; then
+    compose+=(-f scripts/compose-quota.yaml)
+fi
+cleanup() {
+    status=$?
+    if ((status)); then "${compose[@]}" logs --tail 25 api db >&2 || true; fi
+    "${compose[@]}" down -v --remove-orphans >/dev/null || true
+    rm -f -- "$VERIFY_PG_FILE" "$VERIFY_API_FILE" "$temp"/budget-*
+    rmdir -- "$temp"
+    exit "$status"
+}
+trap cleanup EXIT
+"${compose[@]}" build api
+if [[ ${VERIFY_WEB:-} == 1 ]]; then "${compose[@]}" build web; fi
+"${compose[@]}" up -d --wait --wait-timeout 120 db
+pg() { "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d credevia "$@"; }
+# Cover an existing Leg 1 database and a fresh database through the same migration sequence.
+pg < apps/api/migrations/001_foundation.sql
+pg < apps/api/tests/leg1-data.sql
+pg < apps/api/migrations/002_resolution.sql
+pg < apps/api/migrations/002_resolution.sql
+pg < apps/api/tests/upgrade.sql
+pg < apps/api/migrations/003_journey.sql
+pg < apps/api/migrations/003_journey.sql
+"${compose[@]}" exec -T db createdb -U postgres fresh
+"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/001_foundation.sql
+"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/002_resolution.sql
+"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/003_journey.sql
+if [[ ${VERIFY_STAGING_SQL:-} == 1 ]]; then
+    pg <<'SQL'
+CREATE ROLE credevia_staging_migrator LOGIN;
+CREATE ROLE credevia_staging_api LOGIN;
+GRANT credevia_api TO credevia_staging_api;
+GRANT credevia_migrate TO credevia_staging_migrator;
+GRANT credevia_read TO credevia_staging_migrator WITH ADMIN OPTION;
+CREATE DATABASE credevia_staging OWNER credevia_staging_migrator;
+SQL
+    stage_pg() {
+        "${compose[@]}" exec -T db env 'PGOPTIONS=-c role=credevia_staging_migrator' \
+            psql -Xq -v ON_ERROR_STOP=1 -U postgres -d credevia_staging "$@"
+    }
+    for run in 1 2; do
+        for migration in apps/api/migrations/*.sql; do stage_pg < "$migration"; done
+        stage_pg < scripts/staging-fixtures.sql
+    done
+    [[ $(stage_pg -Atc 'SELECT count(*) FROM credevia.policy_rules') == 2 ]]
+    printf '%s\n' 'Restricted staging database migration and seed replay passed'
+fi
+pg -v "local_pass=$(< "$VERIFY_API_FILE")" <<'SQL'
+CREATE ROLE credevia_local LOGIN PASSWORD :'local_pass';
+GRANT credevia_api TO credevia_local;
+SQL
+password=$(openssl rand -hex 24)
+VERIFY_DEMO_HASH=$(printf '%s' "$password" | "${compose[@]}" run --no-deps -T --rm --entrypoint python api -c \
+    'from app.main import HASHER; import sys; print(HASHER.hash(sys.stdin.read()))')
+export VERIFY_DEMO_HASH
+"${compose[@]}" up -d --wait --wait-timeout 120 api
+# Only synthetic data is added by this verification script.
+pg < apps/api/tests/seed.sql
+api_id=$("${compose[@]}" ps -q api)
+[[ $(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$api_id") == "${VERIFY_API_NANOCPUS:-550000000} ${VERIFY_API_MEMORY:-500000000}" ]]
+if [[ -n ${UPDATE_OPENAPI:-} ]]; then
+    "${compose[@]}" exec -T api python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi(), indent=2, sort_keys=True))' > contracts/openapi.json
+fi
+"${compose[@]}" exec -T api python -c 'import json, sys; from app.main import create_app; assert create_app().openapi() == json.load(sys.stdin)' < contracts/openapi.json
+"${compose[@]}" exec -T api sh -c 'cat > /tmp/decisions.json' < data/fixtures/decisions.json
+"${compose[@]}" exec -T api python - < apps/api/tests/domain_test.py
+"${compose[@]}" exec -T api python - < apps/api/tests/reporting_test.py
+"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)" python - < apps/api/tests/http_test.py
+if [[ ${VERIFY_API_TIMING:-} == 1 ]]; then
+    test_origin=http://localhost:3000
+    if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
+        test_origin=http://localhost:13000
+    fi
+    "${compose[@]}" exec -T api env TEST_PASSWORD="$password" TEST_ORIGIN="$test_origin" \
+        python - < apps/api/tests/timing_test.py
+fi
+if [[ ${VERIFY_WEB:-} == 1 ]]; then
+    "${compose[@]}" up -d --wait --wait-timeout 120 web
+    web_id=$("${compose[@]}" ps -q web)
+    [[ $(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$web_id") == '150000000 402653184' ]]
+    (cd apps/web && TEST_DEMO_PASSWORD="$password" npm test)
+    printf 'Web memory peak in bytes: '
+    "${compose[@]}" exec -T web cat /sys/fs/cgroup/memory.peak
+    if [[ ${VERIFY_LOAD:-} == 1 ]]; then
+        pg <<'SQL'
+INSERT INTO credevia.institutions(id,display_name,country,city,registry_version)
+SELECT gen_random_uuid(),'Benchmark institution ' || lpad(i::text,4,'0'),'GB','Synthetic',1
+FROM generate_series(1,1000) AS i;
+ANALYZE credevia.institutions;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id,display_name,country,city FROM credevia.institutions
+WHERE active AND lower(display_name) LIKE 'benchmark institution 07%'
+ORDER BY (lower(display_name)='benchmark institution 07') DESC,lower(display_name),id LIMIT 10;
+SQL
+        TEST_DEMO_PASSWORD="$password" python3 scripts/journey-load.py --requests 30 --write-percent 10
+        TEST_DEMO_PASSWORD="$password" python3 scripts/journey-load.py --requests 30 --write-percent 30
+        TEST_DEMO_PASSWORD="$password" python3 scripts/journey-load.py --requests 60 --workers 12 --write-percent 30
+        "${compose[@]}" exec -T api cat /sys/fs/cgroup/cpu.stat
+    fi
+fi
+qualification_status=0
+if [[ ${VERIFY_QUALIFY:-} == 1 ]]; then
+    pg -c 'TRUNCATE credevia.admission'
+    pg < apps/api/tests/benchmark.sql
+    python3 scripts/journey-load.py --qualification || qualification_status=$?
+    pg <<'SQL'
+SELECT terminal.kind, count(*) AS jobs,
+       round((1000 * percentile_cont(0.99) WITHIN GROUP
+          (ORDER BY extract(epoch FROM terminal.created_at - accepted.created_at)))::numeric, 2) AS p99_ms
+FROM credevia.job_events accepted
+JOIN credevia.job_events terminal USING (job_id)
+WHERE accepted.seq=1 AND terminal.seq=2
+GROUP BY terminal.kind;
+SQL
+    "${compose[@]}" exec -T api cat /sys/fs/cgroup/cpu.stat
+fi
+printf "API memory peak in bytes: "
+"${compose[@]}" exec -T api cat /sys/fs/cgroup/memory.peak
+"${compose[@]}" stop api
+if [[ ${VERIFY_RECOVERY:-} == 1 ]]; then
+    recovery_job=00000000-0000-0000-0000-000000000092
+    pg < apps/api/tests/recovery.sql
+    status=0
+    "${compose[@]}" run --no-deps -T --rm --entrypoint sh api -c \
+        'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
+        < apps/api/tests/crash_claim.py || status=$?
+    [[ $status == 97 ]]
+    "${compose[@]}" up -d --wait --wait-timeout 30 api
+    for ((attempt=0; attempt<35; attempt++)); do
+        recovered=$(pg -Atc "SELECT state FROM credevia.resolution_jobs WHERE id='$recovery_job'")
+        if [[ $recovered == COMPLETED ]]; then break; fi
+        sleep 1
+    done
+    [[ $recovered == COMPLETED ]]
+    [[ $(pg -Atc "SELECT count(*) FROM credevia.job_events WHERE job_id='$recovery_job' AND seq=2 AND kind='completed'") == 1 ]]
+    "${compose[@]}" stop api
+    pg -c "INSERT INTO credevia.plan_shares(view_digest,management_digest,owner_id,job_id,retry_digest,include_status,payload,expires_at)
+        SELECT sha256('synthetic view'::bytea),sha256('synthetic management'::bytea),owner_id,job_id,'\x01',false,payload,
+        clock_timestamp()+interval '1 hour' FROM credevia.plans JOIN credevia.resolution_jobs ON id=job_id WHERE job_id='$recovery_job'"
+    "${compose[@]}" exec -T db createdb -U postgres restored
+    "${compose[@]}" exec -T db pg_dump -U postgres credevia |
+        "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d restored
+    pg -c "DELETE FROM credevia.plan_shares WHERE job_id='$recovery_job'; DELETE FROM credevia.resolution_jobs WHERE id='$recovery_job'"
+    restored() { "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d restored "$@"; }
+    [[ $(restored -Atc "SELECT count(*) FROM credevia.plan_shares WHERE job_id='$recovery_job'") == 1 ]]
+    restored < apps/api/tests/purge-restored-private.sql
+    [[ $(restored -Atc 'SELECT (SELECT count(*) FROM credevia.plans)+(SELECT count(*) FROM credevia.plan_shares)+(SELECT count(*) FROM credevia.demo_sessions)') == 0 ]]
+    [[ $(restored -Atc 'SELECT count(*)>0 FROM credevia.policy_rules') == t ]]
+    printf '%s\n' 'Worker crash recovery and isolated backup purge passed'
+    if [[ ${VERIFY_WEB:-} == 1 ]]; then
+        "${compose[@]}" stop db
+        curl -fsS http://localhost:13000/example >/dev/null
+        "${compose[@]}" up -d --wait --wait-timeout 60 db
+        printf '%s\n' 'Static example served with API and PostgreSQL stopped'
+    fi
+fi
+pg < apps/api/tests/races.sql
+
+pg -c 'TRUNCATE credevia.provider_reservations'
+pids=()
+for n in 1 2 3 4 5; do
+    pg -At -c "SELECT credevia.reserve_provider(gen_random_uuid(),1500000,'synthetic-race')" > "$temp/budget-$n" &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+[[ $(grep -Ehxc "[tf]" "$temp"/budget-* | awk '{ sum += $1 } END { print sum }') == 5 ]]
+[[ $(grep -hxc t "$temp"/budget-* | awk '{ sum += $1 } END { print sum }') == 1 ]]
+rm -f -- "$temp"/budget-*
+printf '%s\n' 'Lease fencing and concurrent provider budget checks passed'
+
+exit "$qualification_status"

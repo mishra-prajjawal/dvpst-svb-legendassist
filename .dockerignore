@@ -1,0 +1,13 @@
+**
+!scripts/
+!scripts/foundation.py
+!apps/
+!apps/api/
+!apps/api/migrations/
+!apps/api/migrations/*.sql
+!apps/web/
+!apps/web/styles/
+!apps/web/styles/tokens.css
+!data/
+!data/fixtures/
+!data/fixtures/decisions.json

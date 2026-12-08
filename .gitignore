@@ -1,0 +1,36 @@
+# Harness guiding software
+agentdocs/
+ext_packaged_zips/
+.agents/
+temp_inst/
+user_chat/
+
+# Env exclusion
+.env
+stage.env
+ext.env
+local.env
+
+# Local DB
+.sql/
+.nosql/
+
+# Runtime configuration and verification output
+.env.*
+!.env.example
+.vercel/
+artifacts/
+__pycache__/
+
+# Node and browser test artifacts
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Python virtual environments
+.venv/
+venv/
+apps/web/cache/

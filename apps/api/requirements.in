@@ -1,0 +1,5 @@
+fastapi==0.165.2
+uvicorn==0.56.0
+psycopg[binary,pool]==3.3.9
+argon2-cffi==25.1.0
+sentry-sdk==3.0.2

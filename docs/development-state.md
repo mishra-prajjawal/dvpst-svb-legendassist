@@ -1,0 +1,208 @@
+# Development state
+
+## 2026-12-08 · First-leg foundation
+
+Base commit `13d769a`. The local migration establishes the public registry and evidence relations and a small test-usage ledger. The test harness validates synthetic decision fixtures and CSS tokens and exercises PostgreSQL, Valkey and Kafka in an isolated Compose project. The GitHub workflow runs verification and gates staging and production deployments on explicit environment setup.
+
+- Specifications: v4 master PRD sections 4 and 12, Data PRD sections 2, 4 and 6, Deployment Security sections 2 and 7, and the v4.1 authentication amendment.
+- Research: N10–N11 for PostgreSQL transaction and role boundaries, N13–N16 for Valkey and Kafka, and N24 for Compose.
+- The budget ledger is test-only. Account-level spending cannot be inferred from a disposable PostgreSQL instance. Hosted usage reconciliation and the continuing production budget belong to their respective release gates.
+- Deployable FastAPI and Next.js targets, hosted workflow execution, Railway-to-Aiven connectivity, live providers, browser E2E, and performance release benchmarks are pending. These require later application milestones or operator-configured environments. No hosted spending was incurred.
+
+### Verification evidence
+
+- Workspace Docker run passed migration replay, least-privilege grants, concurrent test-budget admission and settlement, five decision fixtures, token contrast, Valkey expiry, Kafka topic/round trip, service limits and PostgreSQL persistence after restart with the optional services stopped.
+- Docker 29.9.2-2, Compose 5.6.1, Linux amd64 and cgroup v2. Workspace cgroup memory peaks were 124,088,320 bytes for PostgreSQL, 16,158,720 for Valkey and 589,586,432 for Kafka. The Kafka smoke took 55.0 s under the test caps. These are local test measurements.
+- Deployment command stubs, Compose configuration validation, Bash syntax, Python compilation, and actionlint 1.7.7 passed. The credential-pattern check used selected patterns and excluded the existing environment files and external handoff assets.
+- Valkey reported the host's memory-overcommit configuration during startup. The exercised configuration keeps persistence and replication off. Review the warning before enabling either on a hosted service.
+- Isolated candidate checkout with no workspace `.env` passed `make verify-config verify-deploy verify`. The runner's effective 0.15-vCPU and 512-MiB cgroup limits also passed. Memory peaks for the candidate were 171,876,352 bytes (PostgreSQL), 12,144,640 (Valkey), 693,121,024 (Kafka), and 29,642,752 (core test process container). The Kafka smoke took 56.6 s. The verification image shares its PostgreSQL base and measured 694,242,518 bytes locally, including 645,702,340 bytes of shared base. Runtime image and frontend build measurements require deployable application targets.
+
+## 2026-12-08 · Leg 2 backend
+
+Added a non-root FastAPI image, the forward-only resolution migration, an evidence-based deterministic resolver, and the versioned OpenAPI and TypeScript contracts. The API uses session-scoped ownership and durable PostgreSQL job transitions. The provider reservation functions are exercised with synthetic charges. The runtime has no provider call path in this leg. The stages and auth rules follow the master PRD sections 6–7, the backend and data specs, and the v4.1 auth amendment. Research references include A01–A04 and N10–N11, N15 and N17.
+
+### Verification and operating limits
+
+- `make verify-backend` passed locally. It verified fresh and Leg 1 upgrade migrations, replay, five decision cases and stale evidence, authenticated HTTP job completion, concurrent HTTP idempotency, session isolation, stale epochs, expiry, logout, fence rejection after simulated lease loss, and concurrent provider admissions. The Compose API limit was 500,000,000 bytes and the workspace run observed a 97,714,176-byte cgroup peak. The local amd64 API image measured 227,357,184 bytes.
+- The client-contract drift check, deployment script stubs, and actionlint passed. Default Compose verification does not load workspace `.env` or `stage.env`.
+- The hosted proxy trust configuration, production role provisioning and rotation workflow, real process crash drills, browser and SSE, full outbound provider adapters, and the release performance workload remain pending. The local API uses a conservative shared rate limit in the absence of a proven ingress chain. The migration is additive. Verify backup and restore with an isolated hosted candidate before applying the migration to production.
+- No hosted commands, provider requests, deployment, or billing activity were performed.
+- An isolated candidate checkout without `.env` or `stage.env` passed the backend and client contract checks. Its API peak was 100,134,912 bytes. Python compilation and strict domain/worker type checking passed.
+- The final package and pool typing recheck passed across all five API modules, and the repeat backend run passed with a 98,652,160-byte API memory peak.
+
+## 2026-12-08 · Leg 3 browser and privacy
+
+Added the local Next.js journey, versioned browser/API contract, PostgreSQL
+event replay, export, clear, and revocable plan shares. The production
+frontend has a nonce-based script policy on interactive pages and a bundled
+script-free example. Base UI's picker code loads on field interaction.
+PostgreSQL remains authoritative for private reads and shares. The worker
+uses commit-driven wakeups plus a bounded recovery timer, and public
+autocomplete uses a bounded process-local rate bucket without a durable
+write per keystroke.
+
+### Local verification and release gates
+
+- The separate browser network publishes API and web ports only to loopback.
+  PostgreSQL remains on the internal network. Local browser containers have
+  caps of 0.30 vCPU (database), 0.55 vCPU (API), and 0.15 vCPU (web).
+- Reference contracts: master PRD sections 3, 7 and 9, Frontend PRD sections
+  2–6, Backend PRD section 4, Data PRD section 2, and the v4.1 session amendment.
+  Research references include A02–A04, D01–D05, N10–N11, N15 and N19–N20.
+- Pending release checks include hosted proxy behavior, backup restore after
+  deletion, independent cross-browser and screen-reader testing, and the
+  production baseline at the stated 1,000-user workload. A private backup
+  must stay isolated until the restore procedure can verify deletions or purge
+  restored private and shared plans. The migration is additive and was
+  written to preserve prior tables.
+- No provider or telemetry credentials are required for the local run.
+  The staging runbook leaves deploy flags off. Future PostHog website counts
+  belong in a reviewed Vercel server-only integration.
+- The isolated source snapshot based on `13d769a` passed
+  `VERIFY_LOAD=1 make verify-web verify-client-contract`. Four Chromium tests
+  covered the script-free example, keyboard journey, export, revocation,
+  responsive layout and hostile evidence. The initial route transferred
+  144,962 bytes of compressed JavaScript before the plan renderer split.
+  PostgreSQL passed upgrade, replay, lease, expiry and budget checks.
+- After the Lighthouse changes, a fresh Docker rebuild from the same
+  isolated source snapshot passed `make verify-web verify-client-contract`
+  and the four Chromium tests. The initial JavaScript transfer was
+  144,403 bytes. The browser suite enforces the 170 KiB budget.
+- The capped smoke peaked at 139,317,248 bytes for the API and 100,868,096
+  bytes for the web. The prefix query used the registry index and took
+  0.222 ms on 1,000 synthetic rows. API p99 ranged from 58.57 to 86.52 ms for
+  accepted reads and 101.92 to 184.49 ms for accepted writes across short
+  30–60 request runs with four or 12 workers. The heavier runs returned
+  five and 14 rate-limited writes. The API cgroup throttled during 147 of
+  315 periods across startup and verification. These runs exceeded the
+  13 ms application target and do not qualify the 1,000-user release workload.
+
+### Lighthouse lab gate
+
+The requested baseline is Performance ≥99 on every mobile and desktop
+navigation. The local gate also checks Best Practices at 100 and reports
+Accessibility. The CLI uses the default mobile and desktop presets with
+simulated throttling and fresh Chrome state. The routes are onboarding,
+the example, privacy choices, and the signed-out plan entry. The authenticated
+journey is exercised separately by Playwright. Field
+Core Web Vitals and hosted latency remain release checks.
+[Chrome Lighthouse performance scoring](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring)
+
+Lighthouse 13.7.0 and Chrome for Testing 159.0.8154.6 ran 24 cold
+navigations against the isolated production build based on `13d769a`.
+Docker capped Next.js at 0.15 vCPU and 384 MiB. Chrome ran on the two-vCPU
+host outside that container. Each cell lists three samples in run order.
+All 24 scored 100 for Best Practices and Accessibility.
+
+| Route | Mobile Performance | Desktop Performance | Mobile LCP (ms) | Mobile TBT (ms) |
+|---|---|---|---|---|
+| Onboarding | 95, 96, 95 | 100, 99, 100 | 940, 836, 805 | 267, 231, 258 |
+| Example | 100, 100, 100 | 100, 100, 100 | 758, 757, 758 | 0, 0, 77 |
+| Privacy | 94, 95, 85 | 100, 100, 100 | 826, 795, 787 | 280, 268, 594 |
+| Signed-out plan | 93, 93, 89 | 100, 100, 100 | 791, 832, 782 | 321, 324, 441 |
+
+The gate returned a failure for mobile. The longest script tasks in the
+interactive route traces were attributed to framework chunks, and onboarding
+and the plan route showed 0.019 CLS from the Inter font swap. No hosted
+browser runs or provider requests were part of the audit. See
+[PERF-001 and PERF-002](../patchmonkey/leg-3-performance.md).
+
+## 2026-12-08 · Leg 4 reliability and performance
+
+Source snapshot based on `13d769a`. Added a local-only timing profile for
+pool acquisition, authorization, query round trip, Pydantic validation,
+transaction release, response handling and sampled event-loop lag. The
+lock-free session lookup now sets transaction-local ownership in the same
+query. Mutation locks and PostgreSQL row policies still govern writes.
+Browser job and stream code loads on demand. The layout preloads a local
+Inter Latin face with a metric-adjusted fallback. The optional Sentry
+adapter emits fixed error codes through a bounded queue.
+
+### Verification and rollout
+
+- All four Chromium tests passed against the Docker production build.
+  The measured initial route transferred 143,584 bytes of compressed
+  JavaScript. Before the timing profile was added, the local offline Sentry
+  check passed against the serialized SDK envelope.
+- The Modal launcher has a dry-run estimate and requires a recorded
+  reservation and committed source. No sandbox, live telemetry, provider
+  calls or deployments were started. No hosted charges were incurred.
+- Stage-only Sentry configuration is documented in `user_chat/api-keys.md`.
+  Optional integrations remain disabled until their processor and release
+  gates pass. A private restore must purge private state before service
+  access when prior deletions cannot be reconciled.
+
+[SDK configuration](https://docs.sentry.io/platforms/python/configuration/options/) ·
+[Modal VM runtime](https://modal.com/docs/guide/runtime-and-platform)
+
+### Paced API workload
+
+The two-vCPU workspace ran the API at 1 vCPU and 500,000,000 bytes with
+PostgreSQL at 0.30 vCPU and 1 GiB. The load process ran outside the API
+container on the same host. Each normal phase exercised 1,000 distinct
+synthetic sessions at 10 offered requests/s for 120 seconds. The write
+mix includes idempotent replays and three fresh admissions per phase.
+
+| Phase | Accepted | Rejected | P50 (ms) | P95 (ms) | P99 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Normal 90/10 | 1,200 | 0 | 8.86 | 38.03 | 46.42 | 75.91 |
+| Normal 70/30 | 1,200 | 0 | 8.04 | 26.47 | 40.80 | 117.33 |
+| 40 RPS overload | 298 | 102 (429) | 7.08 | 46.89 | 121.02 | 223.53 |
+
+Peak in-flight counts were one, two, and six respectively. The API cgroup
+peaked at 153,141,248 bytes and throttled during 32 of 3,104 periods over the
+run. Both normal mixes exceeded 13 ms p99. This workspace run did not
+validate the larger Modal topology. The worker crash drill subsequently
+recovered one terminal event, and the isolated restore purge removed
+restored private and shared state while retaining reviewed policy.
+
+### Lighthouse rerun
+
+Lighthouse 13.7.0 and Chrome for Testing 159.0.8154.6 completed 24 cold
+navigations against the production build. The Next.js container had 0.15
+vCPU and 384 MiB. Best Practices and Accessibility scored 100 on every run.
+
+| Route | Mobile Performance | Desktop Performance | Mobile TBT (ms) |
+|---|---|---|---|
+| Onboarding | 92, 91, 92 | 100, 100, 100 | 334, 367, 344 |
+| Example | 100, 100, 100 | 100, 100, 100 | 0, 2, 0 |
+| Privacy | 93, 95, 96 | 100, 100, 100 | 305, 251, 215 |
+| Signed-out plan | 95, 95, 95 | 100, 100, 100 | 261, 248, 268 |
+
+Measured CLS was 0.000 across these 24 samples. Onboarding scored lower
+than the Leg 3 run despite the reduction in initial JavaScript and layout
+shift. The largest attributed long tasks were in the existing Next.js
+runtime chunks. The mobile Performance gate remains open.
+
+The final isolated source snapshot passed
+`VERIFY_API_TIMING=1 VERIFY_RECOVERY=1 make verify-web verify-client-contract`.
+The run repeated the four browser tests, checked SSE disconnect and replay,
+inspected the Sentry envelope, recovered the crashed worker's job, purged
+the isolated backup, and served the static example with API and PostgreSQL
+stopped. The Docker API and web memory peaks were 160,227,328 and
+235,044,864 bytes. The single opt-in timing sample measured 0.022 ms of pool
+wait, 1.163 ms of authorization, 0.599 ms of query round trip, 0.013 ms of
+validation, 1.574 ms of transaction release, and 0.301 ms of response
+handling. This sample verifies the instrument and is independent of the
+earlier sustained p99 measurement.
+
+## 2026-12-08 · Leg 5 staging candidate
+
+The staging workflow is manual on main and requires the staging environment,
+an explicit enable flag, and an approved CI/CD ledger case. The API readiness
+probe verifies the newly created Railway deployment rather than accepting an
+older healthy instance. The Vercel preview and alias must both be protected,
+and the alias must resolve to the candidate. Automation authentication stays
+scoped to that origin. GitHub's production deployment path is disabled.
+
+The local deployment stubs passed stale readiness, stale alias, preview
+protection, and production refusal cases. The PostgreSQL harness replayed the
+migration and synthetic fixture scripts under a non-superuser migration login.
+The existing HTTP and Playwright journeys use the same tests for local and
+hosted rehearsal settings. Configuration validation and actionlint passed.
+
+No GitHub staging environment was present during preflight. No Railway,
+Vercel, Aiven, or Modal resources were modified and no hosted charges were
+incurred. The stage role and access setup, hosted recovery, and both open
+performance gates remain pending. See the
+[operator runbook](staging-rehearsal.md).

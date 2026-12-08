@@ -1,0 +1,122 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type BrowserContext } from "@playwright/test";
+
+const webOrigin = process.env.TEST_WEB_ORIGIN ?? "http://localhost:13000";
+const apiOrigin = process.env.TEST_API_ORIGIN ?? "http://localhost:18000";
+
+async function authenticatePreview(context: BrowserContext) {
+  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  if (webOrigin === "http://localhost:13000") return;
+  if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(webOrigin) || !secret) throw new Error("Protected preview settings required");
+  await context.route(`${webOrigin}/**`, async (route) => {
+    const response = await route.fetch({
+      headers: { ...route.request().headers(), "x-vercel-protection-bypass": secret },
+      maxRedirects: 0,
+    });
+    if (response.status() >= 300 && response.status() < 400 && response.status() !== 304) {
+      await response.dispose();
+      await route.abort();
+      return;
+    }
+    await route.fulfill({ response });
+    await response.dispose();
+  });
+}
+
+test.beforeEach(async ({ context }) => authenticatePreview(context));
+
+test("example remains available without scripts or an API", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 720 } });
+  await authenticatePreview(context);
+  await context.route(`${apiOrigin}/**`, (route) => route.abort());
+  const page = await context.newPage();
+  await page.goto("/example");
+  await expect(page.getByRole("heading", { name: "Ask whether a completion letter is accepted" })).toBeVisible();
+  expect(await page.locator("script").count()).toBe(0);
+  await context.close();
+});
+
+test("keyboard search, private plan, export and atomic revocation", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const destinations = new Set<string>();
+  page.on("request", (request) => destinations.add(new URL(request.url()).origin));
+  await page.goto("/");
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze()).violations).toEqual([]);
+  for (const [label, text] of [["Degree-awarding institution", "Synthetic Issuer"], ["Destination institution", "Synthetic Destination"]]) {
+    const field = page.getByRole("combobox", { name: label });
+    await field.fill(text);
+    await expect(page.getByRole("option", { name: new RegExp(text) })).toBeVisible();
+    await field.press("ArrowDown");
+    await field.press("Enter");
+  }
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Academic status").selectOption("COMPLETION_CONFIRMED");
+  await page.getByRole("button", { name: "Check document options" }).click();
+  await page.getByLabel("Passphrase").fill(process.env.TEST_DEMO_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in and check" }).click();
+  await expect(page.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  expect((await download).suggestedFilename()).toBe("credevia-plan.json");
+  await page.getByRole("button", { name: "Share plan" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
+  const sharedUrl = await page.getByLabel("Public link").inputValue();
+  const recipientContext = await browser.newContext();
+  await authenticatePreview(recipientContext);
+  const recipient = await recipientContext.newPage();
+  await recipient.goto(sharedUrl);
+  await expect(recipient.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
+  await expect(recipient.getByText("Academic status:", { exact: false })).toHaveCount(0);
+  await page.route(`${apiOrigin}/v1/jobs/*`, async (route) => {
+    if (route.request().method() === "DELETE") await route.abort();
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Clear my plan" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not confirm deletion" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Request your completion letter/i }).first()).toBeVisible();
+  await page.unroute(`${apiOrigin}/v1/jobs/*`);
+  await page.getByRole("button", { name: "Clear my plan" }).click();
+  await expect(page.getByRole("status")).toContainText("Your plan was cleared");
+  await recipient.reload();
+  await expect(recipient.getByRole("heading", { name: "This shared plan is unavailable" })).toBeVisible();
+  expect([...destinations].filter((host) => ![webOrigin, apiOrigin].includes(host))).toEqual([]);
+  await recipientContext.close();
+});
+
+test("the entry screen fits mobile and desktop widths", async ({ page }) => {
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Find the right document" })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    expect(overflow, `layout at ${width}px`).toBe(false);
+    if (width === 390) {
+      await page.waitForLoadState("networkidle");
+      const bytes = await page.evaluate(() => performance.getEntriesByType("resource")
+        .filter((entry) => new URL(entry.name).pathname.endsWith(".js"))
+        .reduce((total, entry) => total + (entry as PerformanceResourceTiming).encodedBodySize, 0));
+      console.log(`Initial route compressed JS bytes: ${bytes}`);
+      if (webOrigin === "http://localhost:13000") expect(bytes).toBeLessThanOrEqual(170 * 1024);
+    }
+  }
+});
+
+test("shared evidence renders as text and blocks unsafe navigation", async ({ page }) => {
+  const id = "T".repeat(43);
+  const content = '<img src="https://unexpected.invalid/mark" onerror="alert(1)">';
+  await page.route(`${apiOrigin}/v1/plans/${id}`, (route) => route.fulfill({
+    headers: { "Access-Control-Allow-Origin": webOrigin },
+    json: {
+      schemaVersion: 1, outcome: "ASK_ADMISSIONS",
+      context: { sourceName: "Issuer", destinationName: "Recipient", stage: "APPLICATION" },
+      primaryAction: { kind: "CONTACT_ADMISSIONS", url: "javascript:alert(1)" },
+      materialConditions: [], steps: [], evidence: [], scopeSummary: content,
+      checkedAt: "2026-12-08T00:00:00Z", engineVersion: "2.0",
+    },
+  }));
+  await page.goto(`/p/${id}`);
+  await expect(page.getByText(content, { exact: true })).toBeVisible();
+  await expect(page.locator('img[src*="unexpected.invalid"], a[href^="javascript:"]')).toHaveCount(0);
+});

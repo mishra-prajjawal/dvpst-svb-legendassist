@@ -1,0 +1,16 @@
+{
+  "evidence": {
+    "issuer-completion": {"role": "issuer", "passage": "The registrar issues a completion letter after requirements are confirmed."},
+    "recipient-alternative": {"role": "recipient", "passage": "For applications, the registrar's completion letter may replace an unissued certificate."},
+    "recipient-translation": {"role": "recipient", "passage": "A certified translation must accompany a letter in an unsupported language."},
+    "recipient-award": {"role": "recipient", "passage": "Final documents must establish that the degree has been awarded."},
+    "recipient-exclusion": {"role": "recipient", "passage": "For applications, a completion letter cannot replace the degree certificate."}
+  },
+  "cases": [
+    {"id": "supported-substitute", "stage": "APPLICATION", "status": "COMPLETION_CONFIRMED", "outcome": "ROUTE_AVAILABLE", "evidence": ["issuer-completion", "recipient-alternative"]},
+    {"id": "unknown-prerequisite", "stage": "APPLICATION", "status": "COMPLETION_CONFIRMED", "outcome": "ROUTE_WITH_REQUIREMENTS", "evidence": ["issuer-completion", "recipient-alternative", "recipient-translation"]},
+    {"id": "final-proof", "stage": "FINAL_DOCUMENTS", "status": "COMPLETION_CONFIRMED", "outcome": "WAIT_FOR_AWARD", "evidence": ["recipient-award"]},
+    {"id": "missing-issuer", "stage": "APPLICATION", "status": "COMPLETION_CONFIRMED", "outcome": "ASK_ADMISSIONS", "evidence": ["recipient-alternative"]},
+    {"id": "conflicting-policy", "stage": "APPLICATION", "status": "COMPLETION_CONFIRMED", "outcome": "ASK_ADMISSIONS", "evidence": ["issuer-completion", "recipient-alternative", "recipient-exclusion"]}
+  ]
+}
