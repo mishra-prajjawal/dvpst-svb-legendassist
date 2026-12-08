@@ -112,6 +112,36 @@ test("the entry screen fits mobile and desktop widths", async ({ page }) => {
   }
 });
 
+test("public-policy clarification carries both official sources into the plan", async ({ page }) => {
+  test.skip(process.env.TEST_PROVIDER_CASES !== "1", "Requires the verified pilot database");
+  await page.goto("/");
+  for (const [label, text, name] of [
+    ["Degree-awarding institution", "Oxford University", "University of Oxford"],
+    ["Destination institution", "ETH Zürich", "ETH Zurich"],
+  ]) {
+    const field = page.getByRole("combobox", { name: label });
+    await field.fill(text);
+    await expect(page.getByRole("option", { name: new RegExp(name) })).toBeVisible();
+    await field.press("ArrowDown");
+    await field.press("Enter");
+  }
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Academic status").selectOption("COMPLETION_CONFIRMED");
+  await page.getByRole("button", { name: "Check document options" }).click();
+  await page.getByLabel("Passphrase").fill(process.env.TEST_DEMO_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in and check" }).click();
+  await expect(page.getByRole("heading", { name: "Was your previous degree a bachelor’s?" })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, a bachelor’s" }).click();
+  await expect(page.getByRole("heading", { name: "Check the requirements for your document" })).toBeVisible();
+  await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Requirements" }) })
+    .getByText(/Include the official final transcript/)).toBeVisible();
+  await page.getByText("Sources (4)").click();
+  await expect(page.getByRole("link", { name: "University of Oxford" })).toHaveAttribute("href", /^https:\/\/www\.ox\.ac\.uk\//);
+  await expect(page.getByRole("link", { name: "ETH Zurich" })).toHaveCount(3);
+  await page.getByRole("button", { name: "Clear my plan" }).click();
+  await expect(page.getByRole("status")).toContainText("Your plan was cleared");
+});
+
 test("shared evidence renders as text and blocks unsafe navigation", async ({ page }) => {
   const id = "T".repeat(43);
   const content = '<img src="https://unexpected.invalid/mark" onerror="alert(1)">';

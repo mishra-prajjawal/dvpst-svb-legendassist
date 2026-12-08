@@ -311,3 +311,26 @@ OpenAI adapter and cannot refresh missing or stale policy evidence. The
 remaining product slice is the bounded public-source discovery and
 validation flow described in PRD sections 6.2–6.3. See
 [DISC-001](../patchmonkey/provider-discovery.md).
+
+## 2026-12-08 · Provider implementation and release preparation
+
+The Leg 6 follow-up is recorded in `c8b8031`. The next implementation adds
+the ROR v2.16 four-institution cut, reviewed source scopes, an Exa search and
+fresh-content adapter, and GPT-6 Luna structured extraction. PostgreSQL
+serializes per-attempt spend and refresh claims and checks the worker fence
+before publication. One material qualification-level clarification can
+continue a private job through the existing SSE flow. Clearing the job
+revokes both versions and their shares.
+
+The six fake-backed cases passed through the normal job API, including six
+calls on the cold Oxford–ETH request and zero for the separate warm request.
+The browser continuation showed the Oxford and ETH evidence and cleared the
+result. Local validation passed restricted migration replay, existing API
+and browser regression tests, worker crash recovery, backup purge, and
+OpenAPI/TypeScript agreement. Release command stubs and actionlint passed.
+
+The live provider run requires `stage.env` and the approved stage project
+limits. No paid provider request, new Modal sandbox, or production deployment
+was started. The 25-institution pilot, 50-case release evaluation, and
+hosted readiness checks remain open. See the [provider staging procedure](provider-staging.md)
+and [release setup](release.md).

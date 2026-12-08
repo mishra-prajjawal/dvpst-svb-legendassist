@@ -31,6 +31,19 @@
         "title": "Action",
         "type": "object"
       },
+      "Continuation": {
+        "additionalProperties": false,
+        "properties": {
+          "qualification_level": {
+            "$ref": "#/components/schemas/QualificationLevel"
+          }
+        },
+        "required": [
+          "qualification_level"
+        ],
+        "title": "Continuation",
+        "type": "object"
+      },
       "Document": {
         "additionalProperties": false,
         "properties": {
@@ -182,6 +195,16 @@
             "format": "uuid",
             "title": "Destination Institution Id",
             "type": "string"
+          },
+          "qualification_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualificationLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "schema_version": {
             "const": 1,
@@ -345,6 +368,18 @@
             "title": "Checkedat",
             "type": "string"
           },
+          "clarification": {
+            "anyOf": [
+              {
+                "const": "BACHELOR_DEGREE",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clarification"
+          },
           "context": {
             "$ref": "#/components/schemas/PlanContext"
           },
@@ -438,6 +473,15 @@
         ],
         "title": "PlanContext",
         "type": "object"
+      },
+      "QualificationLevel": {
+        "enum": [
+          "BACHELOR",
+          "OTHER",
+          "UNKNOWN"
+        ],
+        "title": "QualificationLevel",
+        "type": "string"
       },
       "Session": {
         "additionalProperties": false,
@@ -1055,6 +1099,72 @@
           }
         ],
         "summary": "Cancel"
+      }
+    },
+    "/v1/jobs/{job_id}/continue": {
+      "post": {
+        "operationId": "continue_job_v1_jobs__job_id__continue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Continuation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Continue Job"
       }
     },
     "/v1/jobs/{job_id}/events": {

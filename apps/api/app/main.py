@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
+import httpx
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response, Security
@@ -27,7 +28,9 @@ from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import Field
 from starlette.middleware.cors import CORSMiddleware
 
-from .domain import JobInput, Model, Plan
+from .domain import JobInput, Model, Plan, QualificationLevel
+from .policy_refresh import PolicyRefresh
+from .providers import Providers
 from .settings import Settings
 from .reporting import configure_reporter
 from .worker import run_worker
@@ -57,6 +60,10 @@ class Institution(Model):
     display_name: str
     country: str
     city: str
+
+
+class Continuation(Model):
+    qualification_level: QualificationLevel
 
 
 class JobStatus(Model):
@@ -172,7 +179,39 @@ async def job_status(conn, job_id: UUID, *, include_plan: bool = True,
     return result
 
 
-def create_app(config: Settings | None = None) -> FastAPI:
+async def enqueue(conn, owner, payload: JobInput, idempotency_key: str, parent: UUID | None = None) -> JobStatus:
+    body = payload.model_dump(mode="json", exclude_none=True)
+    request_digest = digest(json.dumps(body, sort_keys=True, separators=(",", ":")))
+    key_digest = digest(idempotency_key)
+    cursor = await conn.execute("""
+        SELECT id,request_digest,parent_job_id FROM credevia.resolution_jobs WHERE idempotency_digest=%s
+    """, (key_digest,))
+    existing = await cursor.fetchone()
+    if existing:
+        if existing["request_digest"] != request_digest or existing["parent_job_id"] != parent:
+            raise error(409, "Idempotency key already used")
+        return await job_status(conn, existing["id"])
+    if parent is not None:
+        cursor = await conn.execute("SELECT 1 FROM credevia.resolution_jobs WHERE parent_job_id=%s", (parent,))
+        if await cursor.fetchone():
+            raise error(409, "Clarification already answered")
+    cursor = await conn.execute("SELECT credevia.queue_has_capacity() AS allowed")
+    if not (await cursor.fetchone())["allowed"]:
+        raise error(503, "Queue full", 5)
+    if not (await take_slot(conn, f'job:{owner["session_id"]}', 600, 5)
+            and await take_slot(conn, "job:shared", 600, 20)):
+        raise error(429, "Try again later", 600)
+    job_id = uuid4()
+    await conn.execute("""
+        INSERT INTO credevia.resolution_jobs
+          (id,owner_id,idempotency_digest,request_digest,request,expires_at,parent_job_id)
+        VALUES (%s,%s,%s,%s,%s,%s,%s)
+    """, (job_id, owner["session_id"], key_digest, request_digest, Jsonb(body), owner["expires_at"], parent))
+    await conn.execute("INSERT INTO credevia.job_events(job_id,seq,kind) VALUES (%s,1,'accepted')", (job_id,))
+    return await job_status(conn, job_id)
+
+
+def create_app(config: Settings | None = None, *, provider_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def observe_loop(application: FastAPI) -> None:
         loop = asyncio.get_running_loop()
         while True:
@@ -194,7 +233,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
                 raise RuntimeError("DATABASE_URL is required")
             async with AsyncConnectionPool[AsyncConnection[DictRow]](
                 settings.database_url, kwargs=options, min_size=0, max_size=6, timeout=0.5, open=False
-            ) as pool:
+            ) as pool, contextlib.AsyncExitStack() as resources:
                 application.state.pool = pool
                 application.state.password_hash = settings.password_hash
                 application.state.verify_slots = asyncio.Semaphore(2)
@@ -202,7 +241,16 @@ def create_app(config: Settings | None = None) -> FastAPI:
                 application.state.registry_window = (-1, 0)
                 reporter = configure_reporter(settings.mode)
                 application.state.reporter = reporter
-                worker = asyncio.create_task(run_worker(pool, application.state.signals, reporter))
+                refresh = None
+                if settings.providers is not None:
+                    provider = settings.providers
+                    client = await resources.enter_async_context(httpx.AsyncClient(
+                        transport=provider_transport, follow_redirects=False, trust_env=False,
+                        timeout=httpx.Timeout(12, connect=3), limits=httpx.Limits(max_connections=4),
+                    ))
+                    refresh = PolicyRefresh(pool, Providers(client, provider.exa_key, provider.openai_key, provider.model),
+                                            provider)
+                worker = asyncio.create_task(run_worker(pool, application.state.signals, reporter, refresh))
                 observer = asyncio.create_task(observe_loop(application)) if measure_reads else None
                 try:
                     yield
@@ -281,7 +329,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
     async def ready(request: Request, response: Response):
         async with request.app.state.pool.connection() as conn:
             cursor = await conn.execute("""
-                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=3)
+                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=5)
                     AND current_setting('transaction_read_only')='off' AS ready
             """)
             if not (await cursor.fetchone())["ready"]:
@@ -343,34 +391,31 @@ def create_app(config: Settings | None = None) -> FastAPI:
     async def create_job(payload: JobInput, request: Request,
                          idempotency_key: Annotated[str, Header(min_length=16, max_length=128)],
                          authorization: Credentials):
-        body = payload.model_dump(mode="json")
-        request_digest = digest(json.dumps(body, sort_keys=True, separators=(",", ":")))
-        key_digest = digest(idempotency_key)
+        async with request.app.state.pool.connection() as conn:
+            owner = await active_session(conn, authorization)
+            result = await enqueue(conn, owner, payload, idempotency_key)
+        request.app.state.signals.jobs.set()
+        return result
+
+    @app.post("/v1/jobs/{job_id}/continue", status_code=202, response_model=JobStatus)
+    async def continue_job(job_id: UUID, payload: Continuation, request: Request,
+                           idempotency_key: Annotated[str, Header(min_length=16, max_length=128)],
+                           authorization: Credentials):
         async with request.app.state.pool.connection() as conn:
             owner = await active_session(conn, authorization)
             cursor = await conn.execute("""
-                SELECT id,request_digest FROM credevia.resolution_jobs WHERE idempotency_digest=%s
-            """, (key_digest,))
-            existing = await cursor.fetchone()
-            if existing:
-                if existing["request_digest"] != request_digest:
-                    raise error(409, "Idempotency key already used")
-                return await job_status(conn, existing["id"])
-            cursor = await conn.execute("SELECT credevia.queue_has_capacity() AS allowed")
-            if not (await cursor.fetchone())["allowed"]:
-                raise error(503, "Queue full", 5)
-            if not (await take_slot(conn, f'job:{owner["session_id"]}', 600, 5)
-                    and await take_slot(conn, "job:shared", 600, 20)):
-                raise error(429, "Try again later", 600)
-            job_id = uuid4()
-            await conn.execute("""
-                INSERT INTO credevia.resolution_jobs
-                  (id,owner_id,idempotency_digest,request_digest,request,expires_at)
-                VALUES (%s,%s,%s,%s,%s,%s)
-            """, (job_id, owner["session_id"], key_digest, request_digest, Jsonb(body), owner["expires_at"]))
-            await conn.execute("INSERT INTO credevia.job_events(job_id,seq,kind) VALUES (%s,1,'accepted')",
-                               (job_id,))
-            result = await job_status(conn, job_id)
+                SELECT j.request,j.state,j.parent_job_id,p.payload->>'clarification' AS clarification
+                FROM credevia.resolution_jobs j LEFT JOIN credevia.plans p ON p.job_id=j.id
+                WHERE j.id=%s AND j.expires_at>clock_timestamp() FOR UPDATE OF j
+            """, (job_id,))
+            original = await cursor.fetchone()
+            if original is None:
+                raise error(404, "Job not found")
+            if (original["state"] != "COMPLETED" or original["parent_job_id"] is not None
+                    or original["clarification"] != "BACHELOR_DEGREE"):
+                raise error(409, "No clarification is available")
+            amended = JobInput.model_validate({**original["request"], "qualification_level": payload.qualification_level})
+            result = await enqueue(conn, owner, amended, idempotency_key, job_id)
         request.app.state.signals.jobs.set()
         return result
 
@@ -422,8 +467,15 @@ async def search(request: Request, term: str, limit: int):
     request.app.state.registry_window = (window, count + 1)
     async with request.app.state.pool.connection() as conn:
         cursor = await conn.execute("""
-            SELECT id,display_name,country,city FROM credevia.institutions
-            WHERE active AND lower(display_name) LIKE %s
-            ORDER BY (lower(display_name)=%s) DESC,lower(display_name),id LIMIT %s
-        """, (pattern, term.lower(), limit))
+            WITH matches AS (
+              SELECT id, CASE WHEN lower(display_name)=%s THEN 0 ELSE 2 END AS rank
+              FROM credevia.institutions WHERE active AND lower(display_name) LIKE %s
+              UNION ALL
+              SELECT a.institution_id, CASE WHEN a.normalized=%s THEN 1 ELSE 3 END
+              FROM credevia.institution_aliases a JOIN credevia.institutions i ON i.id=a.institution_id
+              WHERE i.active AND a.normalized LIKE %s
+            ), ranked AS (SELECT id,min(rank) AS rank FROM matches GROUP BY id)
+            SELECT i.id,i.display_name,i.country,i.city FROM ranked r JOIN credevia.institutions i USING (id)
+            ORDER BY r.rank,lower(i.display_name),i.id LIMIT %s
+        """, (term.lower(), pattern, term.lower(), pattern, limit))
         return await cursor.fetchall()

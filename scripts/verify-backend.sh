@@ -2,6 +2,12 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 umask 077
+if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
+    [[ -f stage.env && ${VERIFY_PROVIDER_CASES:-} != 1 && ${VERIFY_MODAL_PREVIEW:-} != 1 ]] || {
+        echo 'Live provider verification requires an ignored local stage.env and an isolated provider case.' >&2
+        exit 2
+    }
+fi
 temp=$(mktemp -d)
 export VERIFY_PG_FILE="$temp/postgres"
 export VERIFY_API_FILE="$temp/api"
@@ -19,7 +25,7 @@ fi
 cleanup() {
     status=$?
     if ((status)); then "${compose[@]}" logs --tail 25 api db >&2 || true; fi
-    "${compose[@]}" down -v --remove-orphans >/dev/null || true
+    "${compose[@]}" down -v --remove-orphans --rmi local >/dev/null || true
     if [[ -n ${gateway_pid:-} ]]; then
         kill "$gateway_pid" 2>/dev/null || true
         wait "$gateway_pid" 2>/dev/null || true
@@ -44,10 +50,14 @@ pg < apps/api/migrations/002_resolution.sql
 pg < apps/api/tests/upgrade.sql
 pg < apps/api/migrations/003_journey.sql
 pg < apps/api/migrations/003_journey.sql
+for migration in apps/api/migrations/00{4,5}_*.sql; do
+    pg < "$migration"
+    pg < "$migration"
+done
 "${compose[@]}" exec -T db createdb -U postgres fresh
-"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/001_foundation.sql
-"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/002_resolution.sql
-"${compose[@]}" exec -T db psql -Xq -U postgres -d fresh < apps/api/migrations/003_journey.sql
+for migration in apps/api/migrations/*.sql; do
+    "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d fresh < "$migration"
+done
 if [[ ${VERIFY_STAGING_SQL:-} == 1 ]]; then
     pg <<'SQL'
 CREATE ROLE credevia_staging_migrator LOGIN;
@@ -84,11 +94,16 @@ pg < apps/api/tests/seed.sql
 pilot_state=disabled
 if [[ ${VERIFY_PUBLIC_POLICY_PILOT:-} == 1 ]]; then
     pg < data/public-policy-pilot.sql
+    pg < data/pilot-registry.sql
     pilot_state=$(pg -Atc "SELECT CASE WHEN min(v.fetched_at) >= now() - interval '24 hours'
         AND max(v.fetched_at) <= now() THEN 'fresh' ELSE 'stale' END
         FROM credevia.policy_rules p JOIN credevia.source_versions v ON p.source_version_id=v.id
         WHERE p.extraction_version='public-policy-pilot-1' HAVING count(*)=2")
     [[ -n $pilot_state ]]
+fi
+if [[ ${VERIFY_PROVIDER_CASES:-} == 1 || ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
+    pg < data/pilot-registry.sql
+    pg < data/pilot-reviews.sql
 fi
 api_id=$("${compose[@]}" ps -q api)
 [[ $(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$api_id") == "${VERIFY_API_NANOCPUS:-550000000} ${VERIFY_API_MEMORY:-500000000}" ]]
@@ -180,6 +195,46 @@ fi
 printf "API memory peak in bytes: "
 "${compose[@]}" exec -T api cat /sys/fs/cgroup/memory.peak
 "${compose[@]}" stop api
+if [[ ${VERIFY_PROVIDER_CASES:-} == 1 ]]; then
+    "${compose[@]}" run --no-deps -T --rm -e "TEST_PASSWORD=$password" --entrypoint sh api -c \
+        'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' < apps/api/tests/provider_cases.py
+    [[ $(pg -Atc "SELECT count(*) FROM credevia.provider_reservations WHERE request_kind IS NOT NULL") == 15 ]]
+fi
+if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
+    live_usage() {
+        pg -c "SELECT request_kind, count(*) AS calls, sum(confirmed_microusd) AS confirmed_microusd,
+            sum(reserved_microusd) FILTER (WHERE confirmed_microusd IS NULL) AS unresolved_microusd,
+            sum(input_tokens) AS input_tokens, sum(output_tokens) AS output_tokens, service_tier
+            FROM credevia.provider_reservations WHERE request_kind IS NOT NULL GROUP BY request_kind,service_tier"
+    }
+    live_status=0
+    (
+        set +x
+        while IFS='=' read -r name value; do
+            case "$name" in
+                EXA_API_KEY|OPENAI_API_KEY|OPENAI_MODEL|OPENAI_STAGE_RPM|OPENAI_STAGE_TPM)
+                    export "$name=$value" ;;
+            esac
+        done < stage.env
+        "${compose[@]}" run --no-deps -T --rm -e "TEST_PASSWORD=$password" \
+            -e VERIFY_STAGE_PROVIDERS=1 -e PROVIDER_LIVE_ENABLED=1 -e EXA_API_KEY -e OPENAI_API_KEY -e OPENAI_MODEL \
+            -e OPENAI_STAGE_RPM -e OPENAI_STAGE_TPM -e PROVIDER_PRICE_VERSION=2026-12-08 -e PROVIDER_SPEND_LIMIT_MICROUSD=500000 \
+            --entrypoint sh api -c 'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
+            < apps/api/tests/provider_cases.py
+    ) || live_status=$?
+    live_usage
+    ((live_status == 0)) || exit "$live_status"
+fi
+if [[ ${VERIFY_WEB:-} == 1 && ( ${VERIFY_PROVIDER_CASES:-} == 1 || ${VERIFY_STAGE_PROVIDERS:-} == 1 ) ]]; then
+    "${compose[@]}" up -d --wait --wait-timeout 30 api
+    if [[ ${VERIFY_BROWSER_CONTAINER:-} == 1 ]]; then
+        TEST_DEMO_PASSWORD="$password" docker run --rm --network host -e TEST_DEMO_PASSWORD -e TEST_PROVIDER_CASES=1 \
+            credevia-modal-browser npm test -- --grep 'public-policy clarification'
+    else
+        (cd apps/web && TEST_DEMO_PASSWORD="$password" TEST_PROVIDER_CASES=1 npm test -- --grep 'public-policy clarification')
+    fi
+    "${compose[@]}" stop api
+fi
 if [[ ${VERIFY_RECOVERY:-} == 1 ]]; then
     recovery_job=00000000-0000-0000-0000-000000000092
     pg < apps/api/tests/recovery.sql
@@ -217,12 +272,18 @@ if [[ ${VERIFY_RECOVERY:-} == 1 ]]; then
         printf '%s\n' 'Static example served with API and PostgreSQL stopped'
     fi
 fi
-pg < apps/api/tests/races.sql
+race_pg() { "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d fresh "$@"; }
+if [[ ${VERIFY_PROVIDER_CASES:-} == 1 ]]; then
+    race_pg < data/pilot-registry.sql
+    race_pg < data/pilot-reviews.sql
+    race_pg < apps/api/tests/provider_fences.sql
+fi
+race_pg < apps/api/tests/races.sql
 
-pg -c 'TRUNCATE credevia.provider_reservations'
+race_pg -c 'TRUNCATE credevia.provider_reservations'
 pids=()
 for n in 1 2 3 4 5; do
-    pg -At -c "SELECT credevia.reserve_provider(gen_random_uuid(),1500000,'synthetic-race')" > "$temp/budget-$n" &
+    race_pg -At -c "SELECT credevia.reserve_provider(gen_random_uuid(),1500000,'synthetic-race')" > "$temp/budget-$n" &
     pids+=("$!")
 done
 for pid in "${pids[@]}"; do wait "$pid"; done

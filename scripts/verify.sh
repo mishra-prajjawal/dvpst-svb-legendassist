@@ -31,7 +31,7 @@ cleanup() {
         "${compose[@]}" ps -a || true
         "${compose[@]}" logs --tail 20 db kafka valkey 2>/dev/null || true
     fi
-    "${compose[@]}" down -v --remove-orphans >/dev/null
+    "${compose[@]}" down -v --remove-orphans --rmi local >/dev/null
     rm -rf -- "$scratch"
     exit "$status"
 }

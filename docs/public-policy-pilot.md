@@ -24,7 +24,7 @@ browser suite. The [Modal preview](staging-rehearsal.md#modal-full-preview)
 includes the pilot. The [fixture](../data/public-policy-pilot.sql) records
 the manually reviewed snapshot used for both modes.
 
-The preview validates two cases using preloaded evidence. Exa discovery,
-source verification and extraction on a cold request, provider-cost
-settlement, a broader institution registry, and the reviewed release case
-set are pending. The next product leg covers the bounded discovery path.
+The preview validates two cases using preloaded evidence. The later
+[provider staging run](provider-staging.md) exercises the four-institution,
+six-case flow, including Exa discovery and OpenAI extraction. The broader
+registry pilot and release evaluation are tracked separately.

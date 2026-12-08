@@ -54,3 +54,18 @@ Credevia bearer used by the preview build. It disables request access logs.
 Local operator credential files are mode 600. The operator removes these
 files when finished with the preview. This integration is limited to
 disposable testing.
+
+## Provider discovery and clarification
+
+Exa receives public institution names, fixed policy queries, and reviewed
+official URLs. OpenAI receives bounded public source text and the generic
+policy role and stage. Academic status, qualification answers, sessions,
+network identifiers, and job IDs stay inside Credevia. Provider text is
+transient. PostgreSQL retains approved excerpts, rules, and verification dates.
+
+The job can retain one qualification-level answer for its normal session
+lifetime. Deleting either job in a continuation revokes links and clears
+the lineage. Refresh claims are removed with their jobs. The provider
+ledger keeps opaque attempt IDs, rate and cost metadata, token totals,
+and service tier. Processor regions, billing and actual retention require
+account verification before release.

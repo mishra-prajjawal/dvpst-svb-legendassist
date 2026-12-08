@@ -15,6 +15,7 @@ export const planSchema = v.object({
   materialConditions: v.array(v.object({ text: v.string(), evidenceIds: v.array(v.string()) })),
   steps: v.array(v.object({ id: v.string(), title: v.string(), detail: v.string(), evidenceIds: v.array(v.string()) })),
   evidence: v.array(evidence), scopeSummary: v.string(), checkedAt: v.string(), engineVersion: v.string(),
+  clarification: v.nullish(v.literal("BACHELOR_DEGREE")),
 });
 export const jobSchema = v.object({ job_id: v.string(), state: v.picklist(["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELED", "EXPIRED"]),
   last_event_seq: v.number(), expires_at: v.string(), poll_after_ms: v.optional(v.number()), plan: v.nullish(planSchema) });

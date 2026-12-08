@@ -25,12 +25,19 @@ class Status(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class QualificationLevel(StrEnum):
+    BACHELOR = "BACHELOR"
+    OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
+
+
 class JobInput(Model):
     schema_version: Literal[1] = 1
     source_institution_id: UUID
     destination_institution_id: UUID
     stage: Stage
     academic_status: Status
+    qualification_level: QualificationLevel | None = None
 
 
 class Outcome(StrEnum):
@@ -115,6 +122,7 @@ class PlanContent(Model):
 
 class Plan(PlanContent):
     context: PlanContext
+    clarification: Literal["BACHELOR_DEGREE"] | None = None
 
 
 def valid_url(url: str) -> bool:
@@ -133,8 +141,11 @@ def eligible(rule: Rule, status: Status) -> bool | None:
 
 
 def resolve(request: JobInput, source: str, destination: str,
-            rules: list[Rule], now: datetime) -> Plan:
-    applicable = [rule for rule in rules if rule.scope == "GENERAL"
+            rules: list[Rule], now: datetime, *, international: bool = False) -> Plan:
+    applicable_scopes = {"GENERAL"}
+    if international and request.qualification_level == QualificationLevel.BACHELOR:
+        applicable_scopes.add("INTERNATIONAL_BACHELOR")
+    applicable = [rule for rule in rules if rule.scope in applicable_scopes
                   and (rule.effective_at is None or rule.effective_at <= now)]
     relevant = [rule for rule in applicable if now - timedelta(hours=24) <= rule.evidence.retrievedAt <= now
                 and valid_url(rule.evidence.url)]
@@ -146,6 +157,19 @@ def resolve(request: JobInput, source: str, destination: str,
         scopeSummary="Ask admissions which document applies to this case.",
         checkedAt=now,
     )
+    if international and request.qualification_level is None and request.stage == Stage.APPLICATION:
+        scoped = [rule for rule in rules if rule.scope == "INTERNATIONAL_BACHELOR" and rule.role == "recipient"
+                  and rule.detail.kind == "accept" and rule.detail.meaning == "COMPLETION"
+                  and (rule.effective_at is None or rule.effective_at <= now)
+                  and now - timedelta(hours=24) <= rule.evidence.retrievedAt <= now and valid_url(rule.evidence.url)]
+        issuers = [rule for rule in relevant if rule.role == "issuer" and rule.detail.kind == "issue"
+                   and rule.detail.meaning == "COMPLETION" and eligible(rule, request.academic_status) is True]
+        if len(applicable) == len(relevant) and scoped and issuers and any(
+            eligible(rule, request.academic_status) is True for rule in scoped
+        ):
+            return plan.model_copy(update={"clarification": "BACHELOR_DEGREE",
+                                           "scopeSummary": "Confirm the level of your previous degree.",
+                                           "evidence": [issuers[0].evidence, scoped[0].evidence]})
     if len(applicable) != len(relevant):
         return plan.model_copy(update={"evidence": [rule.evidence for rule in relevant]})
     recipients = [rule for rule in relevant if rule.role == "recipient"]

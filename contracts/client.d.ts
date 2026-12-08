@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/{job_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue Job */
+        post: operations["continue_job_v1_jobs__job_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{job_id}/events": {
         parameters: {
             query?: never;
@@ -241,6 +258,10 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** Continuation */
+        Continuation: {
+            qualification_level: components["schemas"]["QualificationLevel"];
+        };
         /** Document */
         Document: {
             /** Issuer */
@@ -315,6 +336,7 @@ export interface components {
              * Format: uuid
              */
             destination_institution_id: string;
+            qualification_level?: components["schemas"]["QualificationLevel"] | null;
             /**
              * Schema Version
              * @default 1
@@ -390,6 +412,8 @@ export interface components {
              * Format: date-time
              */
             checkedAt: string;
+            /** Clarification */
+            clarification?: "BACHELOR_DEGREE" | null;
             context: components["schemas"]["PlanContext"];
             document?: components["schemas"]["Document"] | null;
             /**
@@ -424,6 +448,11 @@ export interface components {
             sourceName: string;
             stage: components["schemas"]["Stage"];
         };
+        /**
+         * QualificationLevel
+         * @enum {string}
+         */
+        QualificationLevel: "BACHELOR" | "OTHER" | "UNKNOWN";
         /** Session */
         Session: {
             /**
@@ -787,6 +816,43 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continue_job_v1_jobs__job_id__continue_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Continuation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

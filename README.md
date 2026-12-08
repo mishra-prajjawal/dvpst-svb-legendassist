@@ -34,6 +34,11 @@ frontend and FastAPI backend with disposable PostgreSQL. The browser uses
 localhost ports 13000 and 18000. Set `VERIFY_LOAD=1` on that command to run
 the bounded local workload after the browser tests.
 
+The [provider staging procedure](docs/provider-staging.md) covers the
+four-institution, six-case pilot with fake providers and the separately
+metered live smoke. The [release guide](docs/release.md) shows how to
+configure the owner-gated Railway and Vercel workflow.
+
 ## Lighthouse verification
 
 Serve the production build locally, then run `make verify-lighthouse` with

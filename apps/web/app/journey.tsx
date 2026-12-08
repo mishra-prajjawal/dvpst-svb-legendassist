@@ -194,6 +194,21 @@ export function Journey({ resume = false }: { resume?: boolean }) {
     }
   }
 
+  async function clarify(qualificationLevel: "BACHELOR" | "OTHER" | "UNKNOWN") {
+    if (!job || !session || state.busy) return;
+    const body = { qualification_level: qualificationLevel };
+    const canonical = `${job.job_id}:${qualificationLevel}`;
+    if (retry.current?.body !== canonical) retry.current = { body: canonical, key: token() };
+    dispatch({ busy: true, error: "" });
+    try {
+      const result = await (await import("./job-api")).readJob(`/v1/jobs/${job.job_id}/continue`,
+        { body, key: retry.current.key, token: session.token });
+      store(session, result.job_id);
+      shareAttempt.current = null; setShared(null); setSelectedShare(false);
+      dispatch({ job: result, step: terminal(result) ? "plan" : "working", busy: false, notice: "" });
+    } catch (error) { dispatch({ busy: false, error: describe(error) }); }
+  }
+
   const update = (patch: Partial<Draft>) => dispatch({ draft: { ...draft, ...patch }, error: "" });
   const clear = async () => {
     if (!job || !session) return;
@@ -211,7 +226,7 @@ export function Journey({ resume = false }: { resume?: boolean }) {
       {step === "situation" && <h1>Tell us where you are in the process</h1>}
       {step === "login" && <h1>Test access</h1>}
       {step === "working" && <h1>Checking your document options</h1>}
-      {step === "plan" && (job?.plan
+      {step === "plan" && (job?.plan?.clarification ? <h1>Was your previous degree a bachelor’s?</h1> : job?.plan
         ? <Suspense fallback={<h1>Loading your plan</h1>}><Result plan={job.plan} /></Suspense>
         : <h1>{job?.state === "CANCELED" ? "Document check canceled" : "This check did not finish"}</h1>)}
     </div>
@@ -264,6 +279,11 @@ export function Journey({ resume = false }: { resume?: boolean }) {
         } catch (error) { dispatch({ error: describe(error) }); }
       }}>Cancel check</button><a href="/plan">Reopen plan</a></div></>}
     {step === "plan" && job && session && <div className="stack">
+      {job.plan?.clarification && <div className="actions">
+        <button className="primary" disabled={state.busy} onClick={() => void clarify("BACHELOR")}>Yes, a bachelor’s</button>
+        <button disabled={state.busy} onClick={() => void clarify("OTHER")}>A different degree</button>
+        <button disabled={state.busy} onClick={() => void clarify("UNKNOWN")}>Not sure</button>
+      </div>}
       <div className="actions">
       {job.plan && <><button onClick={() => setSelectedShare(!selectedShare)}>Share plan</button>
       <button onClick={async () => {

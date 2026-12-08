@@ -11,34 +11,55 @@ from pydantic import ValidationError
 
 from .reporting import Reporter
 from .domain import Evidence, JobInput, Rule, RuleDetail, resolve
+from .policy_refresh import PolicyRefresh
 
 LOG = logging.getLogger(__name__)
 
 
-async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: DictRow, reporter: Reporter) -> None:
-    request = JobInput.model_validate(job["request"])
+async def read_rules(pool, request: JobInput):
     async with pool.connection() as conn:
-        cursor = await conn.execute(
-            "SELECT id,display_name FROM credevia.institutions WHERE id=ANY(%s) AND active",
-            ([request.source_institution_id, request.destination_institution_id],),
-        )
-        names = {row["id"]: row["display_name"] for row in await cursor.fetchall()}
         cursor = await conn.execute("""
-            SELECT p.id,v.id AS version_id,s.role,s.scope,s.canonical_url,v.excerpt,
-                   v.fetched_at,v.effective_at,p.predicates,i.display_name
+            SELECT p.id,v.id AS version_id,s.role,coalesce(r.scope,s.scope) AS scope,s.canonical_url,
+                   coalesce(r.passage,v.excerpt) AS excerpt,greatest(v.fetched_at,pv.checked_at) AS fetched_at,
+                   v.effective_at,p.predicates,i.display_name,coalesce(t.language,'en') AS language,
+                   p.extraction_version='reviewed-live-1' AS live
             FROM credevia.policy_rules p JOIN credevia.source_versions v ON p.source_version_id=v.id
             JOIN credevia.sources s ON s.current_version_id=v.id
             JOIN credevia.institutions i ON i.id=s.institution_id
+            LEFT JOIN credevia.policy_reviews r ON r.id=p.id
+            LEFT JOIN credevia.policy_verifications pv ON pv.rule_id=p.id
+            LEFT JOIN credevia.policy_targets t ON t.institution_id=i.id AND t.role=s.role AND t.stage=p.stage
             WHERE p.stage=%s AND p.review_status='reviewed' AND i.active
               AND ((s.role='issuer' AND i.id=%s) OR (s.role='recipient' AND i.id=%s))
+              AND (p.extraction_version<>'reviewed-live-1' OR
+                   (r.active AND r.predicates=p.predicates AND r.canonical_url=t.canonical_url
+                    AND s.canonical_url=t.canonical_url AND pv.checked_at IS NOT NULL))
             ORDER BY p.id LIMIT 33
         """, (request.stage.value, request.source_institution_id, request.destination_institution_id))
         rows = await cursor.fetchall()
+    live_sources = {(row["role"], row["canonical_url"]) for row in rows if row["live"]}
+    if len(rows) > 32:
+        return rows
+    return [row for row in rows if row["live"] or (row["role"], row["canonical_url"]) not in live_sources]
+
+
+async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: DictRow, reporter: Reporter,
+                  refresh: PolicyRefresh | None = None) -> None:
+    request = JobInput.model_validate(job["request"])
+    async with pool.connection() as conn:
+        cursor = await conn.execute(
+            "SELECT id,display_name,country FROM credevia.institutions WHERE id=ANY(%s) AND active",
+            ([request.source_institution_id, request.destination_institution_id],),
+        )
+        names = {row["id"]: row for row in await cursor.fetchall()}
 
     result = None
-    if len(rows) <= 32 and all(identity in names for identity in (
-        request.source_institution_id, request.destination_institution_id,
-    )):
+    source = names.get(request.source_institution_id)
+    destination = names.get(request.destination_institution_id)
+    if source and destination:
+        rows = await read_rules(pool, request)
+        if refresh is not None and len(rows) <= 32 and await refresh.refresh(job["id"], job["fence"], request, rows):
+            rows = await read_rules(pool, request)
         try:
             rules = [
                 Rule(role=row["role"], scope=row["scope"], effective_at=row["effective_at"],
@@ -46,11 +67,11 @@ async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: Dict
                      evidence=Evidence(id=row["id"], sourceVersionId=row["version_id"],
                                        title="Degree document policy", institution=row["display_name"],
                                        url=row["canonical_url"], retrievedAt=row["fetched_at"],
-                                       scopeLabel=row["scope"], passage=row["excerpt"]))
-                for row in rows
+                                       scopeLabel=row["scope"], passage=row["excerpt"], language=row["language"]))
+                for row in rows if len(rows) <= 32
             ]
-            plan = resolve(request, names[request.source_institution_id],
-                           names[request.destination_institution_id], rules, datetime.now(timezone.utc))
+            plan = resolve(request, source["display_name"], destination["display_name"], rules,
+                           datetime.now(timezone.utc), international=source["country"] != destination["country"])
             result = Jsonb(plan.model_dump(mode="json"))
         except ValidationError:
             LOG.warning("Reviewed policy row failed validation")
@@ -59,7 +80,8 @@ async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: Dict
         await conn.execute("SELECT credevia.finish_job(%s,%s,%s)", (job["id"], job["fence"], result))
 
 
-async def run_worker(pool: AsyncConnectionPool[AsyncConnection[DictRow]], signals, reporter: Reporter) -> None:
+async def run_worker(pool: AsyncConnectionPool[AsyncConnection[DictRow]], signals, reporter: Reporter,
+                     refresh: PolicyRefresh | None = None) -> None:
     loop = asyncio.get_running_loop()
     maintenance_due = 0.0
     while True:
@@ -76,7 +98,7 @@ async def run_worker(pool: AsyncConnectionPool[AsyncConnection[DictRow]], signal
                     job = await cursor.fetchone()
                 if not job:
                     break
-                await process(pool, job, reporter)
+                await process(pool, job, reporter, refresh)
                 signals.wake(job["id"])
             try:
                 await asyncio.wait_for(signals.jobs.wait(), timeout=15)

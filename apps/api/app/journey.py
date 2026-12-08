@@ -138,17 +138,29 @@ def register(app):
 
     @app.delete("/v1/jobs/{job_id}", status_code=204)
     async def clear(job_id: UUID, request: Request, authorization: Credentials):
+        cleared = [job_id]
         async with request.app.state.pool.connection() as conn:
             owner = (await active_session(conn, authorization))["session_id"]
-            if not await owned(conn, job_id, lock=True):
+            cursor = await conn.execute("""
+                SELECT coalesce(parent_job_id,id) AS root FROM credevia.resolution_jobs
+                WHERE id=%s AND expires_at>clock_timestamp() FOR UPDATE
+            """, (job_id,))
+            lineage = await cursor.fetchone()
+            if not lineage:
                 previous = await conn.execute("SELECT 1 FROM credevia.cleared_jobs WHERE job_id=%s", (job_id,))
                 if not await previous.fetchone():
                     raise error(404, "Job not found")
             else:
-                await conn.execute("UPDATE credevia.plan_shares SET payload=NULL WHERE job_id=%s", (job_id,))
-                await conn.execute("DELETE FROM credevia.resolution_jobs WHERE id=%s", (job_id,))
-                await conn.execute("INSERT INTO credevia.cleared_jobs(job_id,owner_id) VALUES (%s,%s)", (job_id, owner))
-        request.app.state.signals.wake(job_id)
+                root = lineage["root"]
+                cursor = await conn.execute("SELECT id FROM credevia.resolution_jobs WHERE id=%s OR parent_job_id=%s",
+                                            (root, root))
+                cleared = [row["id"] for row in await cursor.fetchall()]
+                await conn.execute("UPDATE credevia.plan_shares SET payload=NULL WHERE job_id=ANY(%s)", (cleared,))
+                await conn.execute("DELETE FROM credevia.resolution_jobs WHERE id=%s", (root,))
+                await conn.execute("INSERT INTO credevia.cleared_jobs(job_id,owner_id) "
+                                   "SELECT unnest(%s::uuid[]),%s", (cleared, owner))
+        for cleared_id in cleared:
+            request.app.state.signals.wake(cleared_id)
         return Response(status_code=204)
 
     @app.post("/v1/jobs/{job_id}/share", response_model=ShareReceipt)
@@ -180,6 +192,7 @@ def register(app):
             if not await take_slot(conn, f"share:{owner}", 60, 5):
                 raise error(429, "Try again later", 60)
             plan = row["payload"]
+            plan.pop("clarification", None)
             context = plan["context"]
             if not payload.include_status:
                 context.pop("academicStatus", None)
