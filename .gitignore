@@ -7,9 +7,8 @@ user_chat/
 
 # Env exclusion
 .env
-stage.env
-ext.env
-local.env
+*.env
+.env_prod/
 
 # Local DB
 .sql/
