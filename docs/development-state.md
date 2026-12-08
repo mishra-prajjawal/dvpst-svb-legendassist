@@ -325,12 +325,47 @@ revokes both versions and their shares.
 The six fake-backed cases passed through the normal job API, including six
 calls on the cold Oxford–ETH request and zero for the separate warm request.
 The browser continuation showed the Oxford and ETH evidence and cleared the
-result. Local validation passed restricted migration replay, existing API
-and browser regression tests, worker crash recovery, backup purge, and
-OpenAPI/TypeScript agreement. Release command stubs and actionlint passed.
+result. The clean Compose run for `14d29c3` passed all five browser checks,
+restricted migration replay, API and provider simulations, lease fencing and
+spend limits, worker crash recovery, backup purge, and OpenAPI/TypeScript
+agreement. Release command stubs and actionlint passed.
 
 The live provider run requires `stage.env` and the approved stage project
 limits. No paid provider request, new Modal sandbox, or production deployment
 was started. The 25-institution pilot, 50-case release evaluation, and
 hosted readiness checks remain open. See the [provider staging procedure](provider-staging.md)
 and [release setup](release.md).
+
+### Local performance follow-up
+
+The provider candidate working tree was measured on the shared workspace
+with a 1-vCPU, 500-MB API and 0.30-vCPU PostgreSQL. The runner seeded
+1,000 sessions and offered 10 requests per second for 120 seconds per
+normal phase. Both phases completed 1,200 requests. The workspace run
+missed the latency threshold even though the earlier Leg 6 Modal profile
+passed. The approval controls and timed authorization spans stayed enabled.
+
+| Phase | Accepted / offered | P50 | P95 | P99 | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 90/10 normal | 1,200 / 1,200 | 5.88 ms | 39.98 ms | 75.69 ms | 116.43 ms |
+| 70/30 normal | 1,200 / 1,200 | 7.44 ms | 53.42 ms | 82.64 ms | 342.26 ms |
+| 40 req/s overload | 294 / 400 | 5.68 ms | 56.19 ms | 117.00 ms | 232.64 ms |
+
+Peak in-flight was two and four for the normal phases. Authorization
+p99 reached 64.05 ms and 55.70 ms. The API reported 49 throttling periods
+and 940,712 µs throttled. Queue-to-completion p99 was 203.40 ms for 22
+terminal jobs. A harness edit during the run interrupted its final memory
+snapshot. Use an isolated host with separate runner and database CPU
+allocations for the next release measurement.
+
+The concurrent workspace Lighthouse run was stopped after six samples.
+Onboarding scored 91, 71, and 73 on mobile, and the script-free example
+scored 78, 99, and 98. These measurements overlap other workspace activity.
+An isolated mobile spot check scored 94 on onboarding at 293 ms TBT and
+100 on the example at 0 ms TBT. Both scored 100 for Best Practices and
+Accessibility. The initial compressed script transfer was 143,769 bytes.
+Both performance gates remain open for the new candidate.
+
+Disk cleanup removed 47 unused verification image tags and reclaimed 1.623
+GB of unused build cache. Available workspace space moved from 3.3 GB to
+5.2 GB. Disposable Compose verification now removes its local images.

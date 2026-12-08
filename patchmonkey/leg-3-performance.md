@@ -62,3 +62,13 @@ in-flight was one. The historical workspace result records a different
 resource profile. Sustained and overlapping concurrency and
 external RTT still need release evidence. Reproduce the measured profile
 with [Modal qualification](../docs/staging-rehearsal.md#modal-qualification).
+
+### Provider candidate workspace check
+
+The shared workspace missed both thresholds during the provider candidate
+checks. The two normal API p99s were 75.69 ms and 82.64 ms with all requests
+accepted. Authorization accounted for the largest measured request-path
+span at p99. The isolated workspace spot check produced 94 on mobile
+onboarding and 100 on the script-free example. The earlier Modal result remains
+the Leg 6 baseline. The [local performance follow-up](../docs/development-state.md#local-performance-follow-up)
+records the conditions and the changes required for a repeatable retest.
