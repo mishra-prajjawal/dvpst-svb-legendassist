@@ -42,14 +42,24 @@ def credentials(sandbox):
     return access
 
 
+def connect_url(access):
+    return access.url.rstrip("/") + "/?" + urlencode({"_modal_connect_token": access.token})
+
+
+def write_private_link(access):
+    fd, path = tempfile.mkstemp(prefix="credevia-modal-link-")
+    with os.fdopen(fd, "w") as url_file:
+        url_file.write(connect_url(access) + "\n")
+    print(f"Protected browser link file: {path}", flush=True)
+
+
 def open_browser(access):
     opener = shlex.split(os.environ.get("BROWSER", ""))
     if not opener:
         raise RuntimeError("Configure BROWSER in the operator terminal and reopen by sandbox ID")
-    query = urlencode({"_modal_connect_token": access.token})
     try:
         completed = subprocess.run(
-            [*opener, access.url.rstrip("/") + "/?" + query],
+            [*opener, connect_url(access)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -160,6 +170,7 @@ def launch(args):
                 print("Modal preview dispatched to browser.", flush=True)
             except RuntimeError as exc:
                 print(str(exc), flush=True)
+                write_private_link(access)
             handed_off = True
             return 0
         finally:
@@ -183,7 +194,12 @@ def main():
 
         sandbox = modal.Sandbox.from_id(args.sandbox_id)
         if args.mode == "open":
-            open_browser(credentials(sandbox))
+            access = credentials(sandbox)
+            try:
+                open_browser(access)
+            except RuntimeError:
+                write_private_link(access)
+                return 1
         else:
             sandbox.terminate()
         return 0
