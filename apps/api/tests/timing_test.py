@@ -22,5 +22,5 @@ job = post("/v1/jobs", {"source_institution_id": "00000000-0000-0000-0000-000000
 with urlopen(Request(BASE + "/v1/jobs/" + job["job_id"], headers=headers), timeout=5) as response:
     data = response.headers["Server-Timing"].split(", ")
     assert all(re.fullmatch(r"[a-z]+;dur=[0-9.]+", item) for item in data)
-    assert {item.split(";")[0] for item in data} == {"pool", "authorize", "query", "validate", "release", "response", "loop"}
+    assert {item.split(";")[0] for item in data} == {"pool", "database", "validate", "release", "response", "loop"}
     print("Local API timing header passed", ", ".join(data))

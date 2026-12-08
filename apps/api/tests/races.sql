@@ -11,6 +11,48 @@ BEGIN
 END
 $$;
 
+INSERT INTO credevia.demo_sessions(session_id,token_digest,auth_epoch,last_seen_at)
+SELECT id,sha256(id::text::bytea),epoch,clock_timestamp()-interval '6 minutes'
+FROM credevia.auth_control CROSS JOIN (VALUES
+  ('00000000-0000-0000-0000-000000000081'::uuid),('00000000-0000-0000-0000-000000000082'::uuid)
+) AS fixture(id);
+INSERT INTO credevia.resolution_jobs(id,owner_id,idempotency_digest,request_digest,request,expires_at)
+VALUES('00000000-0000-0000-0000-000000000083','00000000-0000-0000-0000-000000000081',
+       '\x00','\x00','{}',clock_timestamp()+interval '1 hour');
+
+BEGIN;
+SET LOCAL ROLE credevia_api;
+DO $$
+DECLARE job CONSTANT uuid := '00000000-0000-0000-0000-000000000083';
+BEGIN
+  IF NOT EXISTS (SELECT FROM credevia.read_demo_job(sha256('00000000-0000-0000-0000-000000000081'::bytea),job)
+                WHERE read_only='off' AND authenticated AND job_id=job)
+  THEN RAISE EXCEPTION 'The owner could not read the private job'; END IF;
+  IF NOT EXISTS (SELECT FROM credevia.demo_sessions WHERE session_id='00000000-0000-0000-0000-000000000081'
+                 AND last_seen_at>clock_timestamp()-interval '1 minute')
+    OR NOT EXISTS (SELECT FROM credevia.read_demo_job(sha256('00000000-0000-0000-0000-000000000082'::bytea),job)
+                   WHERE authenticated AND job_id IS NULL)
+    OR NOT EXISTS (SELECT FROM credevia.read_demo_job(sha256('invalid fixture'::bytea),job)
+                   WHERE NOT authenticated AND job_id IS NULL)
+  THEN RAISE EXCEPTION 'Authenticated job read leaked ownership or lost activity'; END IF;
+END $$;
+COMMIT;
+
+BEGIN READ ONLY;
+SET LOCAL ROLE credevia_api;
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM credevia.resolution_jobs)
+    OR NOT EXISTS (SELECT FROM credevia.read_demo_job(sha256('00000000-0000-0000-0000-000000000081'::bytea),
+                      '00000000-0000-0000-0000-000000000083')
+                   WHERE read_only='on' AND NOT authenticated AND job_id IS NULL)
+  THEN RAISE EXCEPTION 'Read-only or reused connection exposed private jobs'; END IF;
+END $$;
+ROLLBACK;
+
+DELETE FROM credevia.demo_sessions WHERE session_id IN ('00000000-0000-0000-0000-000000000081',
+                                                       '00000000-0000-0000-0000-000000000082');
+
 DO $$
 DECLARE owner uuid:=gen_random_uuid(); job uuid:=gen_random_uuid(); old_fence bigint; new_fence bigint;
 BEGIN

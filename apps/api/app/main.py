@@ -91,47 +91,22 @@ def digest(value: str) -> bytes:
     return hashlib.sha256(value.encode()).digest()
 
 
-async def active_session(conn, authorization: HTTPAuthorizationCredentials | None, *, touch: bool = True, lock: bool = True):
+def session_hash(authorization: HTTPAuthorizationCredentials | None) -> bytes:
     token = authorization.credentials if authorization else ""
     if not TOKEN_PATTERN.fullmatch(token):
         raise error(401, "Invalid session")
-    if not lock:
-        cursor = await conn.execute("""
-            SELECT mode.read_only, s.session_id, s.expires_at, s.activity_due,
-                   CASE WHEN mode.read_only='off' AND s.session_id IS NOT NULL
-                        THEN set_config('app.owner_id',s.session_id::text,true) END AS owner
-            FROM (SELECT current_setting('transaction_read_only') AS read_only) mode
-            LEFT JOIN LATERAL (
-              SELECT session_id,expires_at,
-                     last_seen_at <= clock_timestamp()-interval '5 minutes' AS activity_due
-              FROM credevia.demo_sessions
-              WHERE token_digest=%s AND revoked_at IS NULL AND expires_at > clock_timestamp()
-                AND last_seen_at > clock_timestamp()-interval '60 minutes'
-                AND auth_epoch=(SELECT epoch FROM credevia.auth_control)
-            ) s ON mode.read_only='off'
-        """, (digest(token),))
-        session = await cursor.fetchone()
-        if session["read_only"] != "off":
-            raise error(503, "Service unavailable")
-        if session["session_id"] is None:
-            raise error(401, "Invalid session")
-        if touch and session["activity_due"]:
-            await touch_session(conn, session["session_id"])
-        return session
-    cursor = await conn.execute("SELECT * FROM credevia.lock_demo_session(%s,%s)", (digest(token), touch))
+    return digest(token)
+
+
+async def active_session(conn, authorization: HTTPAuthorizationCredentials | None, *, touch: bool = True, lock: bool = True):
+    command = "lock_demo_session" if lock else "read_demo_session"
+    cursor = await conn.execute(f"SELECT * FROM credevia.{command}(%s,%s)", (session_hash(authorization), touch))
     session = await cursor.fetchone()
     if session["read_only"] != "off":
         raise error(503, "Service unavailable")
     if session["session_id"] is None:
         raise error(401, "Invalid session")
     return session
-
-
-async def touch_session(conn, session_id):
-    await conn.execute("""
-        UPDATE credevia.demo_sessions SET last_seen_at=clock_timestamp()
-        WHERE session_id=%s AND revoked_at IS NULL AND last_seen_at <= clock_timestamp()-interval '5 minutes'
-    """, (session_id,))
 
 
 async def take_slot(conn, bucket: str, seconds: int, limit: int) -> bool:
@@ -144,11 +119,9 @@ async def take_slot(conn, bucket: str, seconds: int, limit: int) -> bool:
     return await cursor.fetchone() is not None
 
 
-async def job_status(conn, job_id: UUID, *, include_plan: bool = True,
-                     timing: dict[str, float] | None = None) -> JobStatus:
+async def job_status(conn, job_id: UUID, *, include_plan: bool = True) -> JobStatus:
     payload = "p.payload" if include_plan else "NULL"
     join = "LEFT JOIN credevia.plans p ON p.job_id=j.id" if include_plan else ""
-    started = time.perf_counter() if timing is not None else 0
     cursor = await conn.execute(f"""
         SELECT j.id AS job_id,j.state,j.expires_at,{payload} AS plan,
           CASE WHEN j.state IN ('QUEUED','RUNNING') THEN 1 ELSE 2 END AS last_event_seq
@@ -158,12 +131,7 @@ async def job_status(conn, job_id: UUID, *, include_plan: bool = True,
     row = await cursor.fetchone()
     if row is None:
         raise error(404, "Job not found")
-    parsed = time.perf_counter() if timing is not None else 0
-    result = JobStatus.model_validate(row)
-    if timing is not None:
-        timing["query"] = (parsed - started) * 1000
-        timing["validate"] = (time.perf_counter() - parsed) * 1000
-    return result
+    return JobStatus.model_validate(row)
 
 
 async def enqueue(conn, owner, payload: JobInput, idempotency_key: str, parent: UUID | None = None) -> JobStatus:
@@ -322,7 +290,7 @@ def create_app(config: Settings | None = None, *, provider_transport: httpx.Asyn
     async def ready(request: Request, response: Response):
         async with request.app.state.pool.connection() as conn:
             cursor = await conn.execute("""
-                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=6)
+                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=8)
                     AND current_setting('transaction_read_only')='off' AS ready
             """)
             if not (await cursor.fetchone())["ready"]:
@@ -414,19 +382,26 @@ def create_app(config: Settings | None = None, *, provider_transport: httpx.Asyn
 
     @app.get("/v1/jobs/{job_id}", response_model=JobStatus)
     async def read_job(job_id: UUID, request: Request, authorization: Credentials):
-        timing: dict[str, float] | None = {} if measure_reads else None
+        token_hash = session_hash(authorization)
         started = time.perf_counter() if measure_reads else 0
         async with request.app.state.pool.connection() as conn:
             acquired = time.perf_counter() if measure_reads else 0
-            await active_session(conn, authorization, lock=False)
-            authorized = time.perf_counter() if measure_reads else 0
-            status = await job_status(conn, job_id, timing=timing)
+            cursor = await conn.execute("SELECT * FROM credevia.read_demo_job(%s,%s)", (token_hash, job_id))
+            row = await cursor.fetchone()
             releasing = time.perf_counter() if measure_reads else 0
-        if timing is not None:
+        released = time.perf_counter() if measure_reads else 0
+        if row.pop("read_only") != "off":
+            raise error(503, "Service unavailable")
+        if not row.pop("authenticated"):
+            raise error(401, "Invalid session")
+        if row["job_id"] is None:
+            raise error(404, "Job not found")
+        status = JobStatus.model_validate(row)
+        if measure_reads:
             finished = time.perf_counter()
-            timing.update(pool=(acquired - started) * 1000, authorize=(authorized - acquired) * 1000,
-                          release=(finished - releasing) * 1000, handler_done=finished)
-            request.state.profile = timing
+            request.state.profile = {"pool": (acquired - started) * 1000, "database": (releasing - acquired) * 1000,
+                                     "release": (released - releasing) * 1000, "validate": (finished - released) * 1000,
+                                     "handler_done": finished}
         return status
 
     @app.post("/v1/jobs/{job_id}/cancel", response_model=JobStatus)
