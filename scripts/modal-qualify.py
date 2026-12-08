@@ -8,6 +8,7 @@ import secrets
 import shlex
 import subprocess
 import tempfile
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -127,29 +128,40 @@ def launch(args):
                 access = credentials(sandbox)
                 env.update(VERIFY_WEB_ORIGIN=access.url.rstrip("/"), VERIFY_PREVIEW_PASSWORD=secrets.token_hex(24))
                 password = env["VERIFY_PREVIEW_PASSWORD"]
-            process = sandbox.exec(
-                "bash", "-ec", "mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
-                f"cd /candidate; bash scripts/modal-vm.sh {args.mode}",
-                timeout=TIMEOUT, env=env, stderr=StreamType.STDOUT,
-            )
-            for line in process.stdout:
-                print(line, end="", flush=True)
-                if args.mode == "preview" and line.strip() == "Preview ready on port 8080":
-                    browser_smoke(access, password)
-                    fd, path = tempfile.mkstemp(prefix="credevia-demo-")
-                    with os.fdopen(fd, "w") as secret_file:
-                        secret_file.write(password + "\n")
-                    print(f"Demo passphrase file: {path}. VM deadline: {expiry.isoformat()}.", flush=True)
-                    try:
-                        open_browser(access)
-                        print("Modal preview dispatched to browser.", flush=True)
-                    except RuntimeError as exc:
-                        print(str(exc), flush=True)
-                    handed_off = True
-                    sandbox.detach()
-                    return 0
-            status = process.wait()
-            return (status or 1) if args.mode == "preview" else status
+            command = ("mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
+                       f"cd /candidate; bash scripts/modal-vm.sh {args.mode}")
+            if args.mode == "preview":
+                command += " > /tmp/credevia-preview.log 2>&1"
+            process = sandbox.exec("bash", "-ec", command, timeout=TIMEOUT, env=env,
+                                   stderr=StreamType.STDOUT)
+            if args.mode == "qualify":
+                for line in process.stdout:
+                    print(line, end="", flush=True)
+                return process.wait()
+
+            authorization = {"Cookie": "_modal_connect_token=" + access.token}
+            endpoint = access.url.rstrip("/") + "/api/v1/institutions?q=Synthetic"
+            ready_by = time.monotonic() + 480
+            while time.monotonic() < ready_by:
+                if probe(endpoint, authorization) == 200:
+                    break
+                if process.poll() is not None:
+                    raise RuntimeError("Preview stack exited before readiness")
+                time.sleep(3)
+            else:
+                raise RuntimeError("Preview stack readiness timed out")
+            browser_smoke(access, password)
+            fd, path = tempfile.mkstemp(prefix="credevia-demo-")
+            with os.fdopen(fd, "w") as secret_file:
+                secret_file.write(password + "\n")
+            print(f"Demo passphrase file: {path}. VM deadline: {expiry.isoformat()}.", flush=True)
+            try:
+                open_browser(access)
+                print("Modal preview dispatched to browser.", flush=True)
+            except RuntimeError as exc:
+                print(str(exc), flush=True)
+            handed_off = True
+            return 0
         finally:
             if not handed_off:
                 sandbox.terminate()

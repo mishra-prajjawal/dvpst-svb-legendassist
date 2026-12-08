@@ -13,10 +13,13 @@ suffix=${suffix,,}
 export VERIFY_RUN_ID="verify-${suffix//[^a-z0-9]/}"
 profiles=(--profile tools)
 services=(db)
-if [[ ${1:-} != --core ]]; then
-    profiles+=(--profile cache --profile streaming)
-    services+=(valkey kafka)
-fi
+case "${1:-}" in
+    --core|--config) ;;
+    --valkey) profiles+=(--profile cache); services+=(valkey) ;;
+    --kafka) profiles+=(--profile streaming); services+=(kafka) ;;
+    "") profiles+=(--profile cache --profile streaming); services+=(valkey kafka) ;;
+    *) exit 2 ;;
+esac
 compose=(docker compose --env-file /dev/null --project-name "credevia-${VERIFY_RUN_ID,,}" "${profiles[@]}")
 if [[ -n ${VERIFY_DB_DISK:-} ]]; then
     compose+=(-f compose.yaml -f scripts/compose-quota.yaml)
@@ -88,10 +91,18 @@ runner migrate
 runner core
 caps="db ${VERIFY_DB_NANOCPUS:-300000000} 1073741824"
 if (( ${#services[@]} > 1 )); then
-    caps+=$'\n'"valkey ${VERIFY_VALKEY_NANOCPUS:-100000000} 1073741824"
-    caps+=$'\n'"kafka ${VERIFY_KAFKA_NANOCPUS:-450000000} 1073741824"
-    probe valkey-expiry valkey
-    probe kafka-roundtrip kafka
+    for service in "${services[@]:1}"; do
+        case "$service" in
+            valkey)
+                caps+=$'\n'"valkey ${VERIFY_VALKEY_NANOCPUS:-100000000} 1073741824"
+                probe valkey-expiry valkey
+                ;;
+            kafka)
+                caps+=$'\n'"kafka ${VERIFY_KAFKA_NANOCPUS:-450000000} 1073741824"
+                probe kafka-roundtrip kafka
+                ;;
+        esac
+    done
 fi
 probe docker-resource-limits limits "$caps"
 printf '\nResource snapshot and cgroup memory peaks (bytes)\n'
@@ -102,7 +113,7 @@ for service in "${services[@]}"; do
     printf '%s memory_peak=%s\n' "$service" "$peak"
 done
 if (( ${#services[@]} > 1 )); then
-    "${compose[@]}" stop valkey kafka
+    "${compose[@]}" stop "${services[@]:1}"
 fi
 "${compose[@]}" restart db
 "${compose[@]}" up -d --wait --wait-timeout 45 db
