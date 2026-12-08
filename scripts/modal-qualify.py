@@ -16,6 +16,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 1800
 RESOURCES = {"preview": (1, 4096), "qualify": (3, 12288)}
+PREVIEW_DONE = "/tmp/credevia-preview-ended"
 ARCHIVE_PATHS = ["Dockerfile.modal", "Dockerfile.verify", ".dockerignore", "Makefile", "compose.yaml",
                  "compose.backend.yaml", "compose.web.yaml", "apps", "contracts", "data", "scripts"]
 
@@ -121,8 +122,19 @@ def launch(args):
         dockerfile, archive = create_archive(commit, Path(directory))
         image = modal.Image.from_dockerfile(dockerfile).add_local_file(archive, "/candidate.tar")
         app = modal.App.lookup("credevia-test", create_if_missing=True)
+        entrypoint = ["dockerd"]
+        if args.mode == "preview":
+            entrypoint = ["bash", "-ec", f"""
+                dockerd & daemon=$!
+                until test -e {PREVIEW_DONE}; do
+                    if ! kill -0 "$daemon"; then wait "$daemon"; exit 1; fi
+                    sleep 1
+                done
+                kill "$daemon"
+                wait "$daemon"
+            """]
         sandbox = modal.Sandbox.create(
-            "dockerd", image=image, app=app, name=f"{args.mode}-{args.run_id}",
+            *entrypoint, image=image, app=app, name=f"{args.mode}-{args.run_id}",
             runtime="vm", cpu=(cores, cores), memory=(mib, mib), timeout=TIMEOUT,
             tags={"test_run": args.run_id, "commit": commit, "mode": args.mode},
             readiness_probe=modal.Probe.with_exec("docker", "info", interval_ms=1000),
@@ -141,7 +153,8 @@ def launch(args):
             command = ("mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
                        f"cd /candidate; bash scripts/modal-vm.sh {args.mode}")
             if args.mode == "preview":
-                command += " > /tmp/credevia-preview.log 2>&1"
+                command = (f"trap 'touch {PREVIEW_DONE}' EXIT; "
+                           f"{{ {command}; }} > /tmp/credevia-preview.log 2>&1")
             process = sandbox.exec("bash", "-ec", command, timeout=TIMEOUT, env=env,
                                    stderr=StreamType.STDOUT)
             if args.mode == "qualify":

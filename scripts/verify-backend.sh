@@ -80,8 +80,16 @@ VERIFY_DEMO_HASH=$(printf '%s' "$password" | "${compose[@]}" run --no-deps -T --
     'from app.main import HASHER; import sys; print(HASHER.hash(sys.stdin.read()))')
 export VERIFY_DEMO_HASH
 "${compose[@]}" up -d --wait --wait-timeout 120 api
-# Only synthetic data is added by this verification script.
 pg < apps/api/tests/seed.sql
+pilot_state=disabled
+if [[ ${VERIFY_PUBLIC_POLICY_PILOT:-} == 1 ]]; then
+    pg < data/public-policy-pilot.sql
+    pilot_state=$(pg -Atc "SELECT CASE WHEN min(v.fetched_at) >= now() - interval '24 hours'
+        AND max(v.fetched_at) <= now() THEN 'fresh' ELSE 'stale' END
+        FROM credevia.policy_rules p JOIN credevia.source_versions v ON p.source_version_id=v.id
+        WHERE p.extraction_version='public-policy-pilot-1' HAVING count(*)=2")
+    [[ -n $pilot_state ]]
+fi
 api_id=$("${compose[@]}" ps -q api)
 [[ $(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$api_id") == "${VERIFY_API_NANOCPUS:-550000000} ${VERIFY_API_MEMORY:-500000000}" ]]
 if [[ -n ${UPDATE_OPENAPI:-} ]]; then
@@ -91,7 +99,8 @@ fi
 "${compose[@]}" exec -T api sh -c 'cat > /tmp/decisions.json' < data/fixtures/decisions.json
 "${compose[@]}" exec -T api python - < apps/api/tests/domain_test.py
 "${compose[@]}" exec -T api python - < apps/api/tests/reporting_test.py
-"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=${VERIFY_WEB_ORIGIN:-http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)}" python - < apps/api/tests/http_test.py
+"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=${VERIFY_WEB_ORIGIN:-http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)}" \
+    "TEST_PUBLIC_POLICY_PILOT=$pilot_state" python - < apps/api/tests/http_test.py
 if [[ ${VERIFY_API_TIMING:-} == 1 ]]; then
     test_origin=http://localhost:3000
     if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
@@ -111,12 +120,13 @@ if [[ ${VERIFY_WEB:-} == 1 ]]; then
         else
             cp scripts/modal-preview.conf "$temp/gateway/nginx.conf"
         fi
-        nginx -p "$temp/gateway/" -c "$temp/gateway/nginx.conf" -g 'daemon off;' &
+        (cd "$temp/gateway" && exec nginx -p "$PWD/" -c nginx.conf -g 'daemon off;') &
         gateway_pid=$!
         curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/example >/dev/null
         curl -fsS 'http://localhost:8080/api/v1/institutions?q=Synthetic' | grep 'Synthetic Issuer' >/dev/null
         printf '%s\n' 'Preview ready on port 8080'
-        wait "$gateway_pid"
+        python3 scripts/preview-idle.py "$temp/gateway/preview-activity.sock" 900
+        printf '%s\n' 'Preview idle for 15 minutes'
         exit
     fi
     if [[ ${VERIFY_BROWSER_CONTAINER:-} == 1 ]]; then

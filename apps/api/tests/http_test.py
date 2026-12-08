@@ -114,3 +114,28 @@ for candidate, expected in ((view_token, 404), (management, 204)):
         assert response.status == expected
 call(public_path, status=404)
 print("SSE replay, export, share idempotency, logout survival and independent revocation passed")
+
+pilot = os.getenv("TEST_PUBLIC_POLICY_PILOT", "disabled")
+if pilot != "disabled":
+    oxford, = call("/v1/institutions?q=University%20of%20Oxford")
+    twente, = call("/v1/institutions?q=University%20of%20Twente")
+    assert (oxford["display_name"], twente["display_name"]) == ("University of Oxford", "University of Twente")
+    cases = (
+        ("APPLICATION", "ASK_ADMISSIONS", "www.ox.ac.uk"),
+        ("FINAL_DOCUMENTS", "WAIT_FOR_AWARD" if pilot == "fresh" else "ASK_ADMISSIONS", "www.utwente.nl"),
+    )
+    for stage, outcome, source_host in cases:
+        request = {**body, "source_institution_id": oxford["id"], "destination_institution_id": twente["id"],
+                   "stage": stage}
+        job = call("/v1/jobs", data=request, token=second, key=str(uuid4()), status=202)
+        for _ in range(60):
+            view = call("/v1/jobs/" + job["job_id"], token=second)
+            if view["state"] not in ("QUEUED", "RUNNING"):
+                break
+            time.sleep(0.2)
+        assert view["state"] == "COMPLETED"
+        assert view["plan"]["outcome"] == outcome
+        evidence_origins = [item["url"].split("/")[2] for item in view["plan"]["evidence"]]
+        assert evidence_origins == ([source_host] if pilot == "fresh" else [])
+    call("/v1/auth/logout", data={}, token=second, status=204)
+    print(f"Oxford–Twente public-policy pilot passed with {pilot} evidence")

@@ -290,3 +290,24 @@ calls, and hosted production release checks remain unverified. The browser
 and service tests used disposable synthetic data. The local engineering
 record contains the per-run Lighthouse and API output. See the
 [performance findings](../patchmonkey/leg-3-performance.md).
+
+### Preview follow-up
+
+The [public policy pilot](public-policy-pilot.md) adds two manually reviewed
+rules, from Oxford and Twente, to the disposable preview database. Local
+HTTP checks confirmed the application-stage fallback and the final-document
+requirement. A local Chromium journey exercised the picker, authenticated
+plan, official source link, and deletion. The fixture was also loaded into
+the already-running protected Modal preview without creating another VM.
+
+Future preview launches stop after 15 minutes without gateway requests,
+subject to the existing 30-minute maximum. A real local NGINX test using
+short windows verified that browser traffic resets the window and the
+private status probe does not. The new VM shutdown wiring has not been run
+on a fresh Modal sandbox. The earlier preview retained its scheduled expiry.
+
+The worker reads reviewed PostgreSQL policy versions. It has no Exa or
+OpenAI adapter and cannot refresh missing or stale policy evidence. The
+remaining product slice is the bounded public-source discovery and
+validation flow described in PRD sections 6.2–6.3. See
+[DISC-001](../patchmonkey/provider-discovery.md).

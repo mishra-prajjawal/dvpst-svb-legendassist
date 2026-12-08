@@ -44,7 +44,11 @@ objects, session identifiers or user metadata.
 
 ## Leg 6 Modal test edge
 
-The Modal preview uses synthetic test data and a short-lived Connect Token.
+The Modal preview uses synthetic test data, short paraphrases of official
+university policies, and a short-lived Connect Token. The
+[public policy pilot](public-policy-pilot.md) lists the sources. The gateway
+considers only a cumulative request count for idle expiry. It does not
+persist that count.
 The gateway strips the Modal access cookie and forwards only the independent
 Credevia bearer used by the preview build. It disables request access logs.
 Local operator credential files are mode 600. The operator removes these

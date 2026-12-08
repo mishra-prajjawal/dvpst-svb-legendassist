@@ -29,13 +29,15 @@ If the browser needs to be reopened, use
 If the configured opener times out, read the mode-600 link file in the
 operator terminal and open it in your browser. When finished, stop the VM
 with `python scripts/modal-qualify.py stop --sandbox-id SANDBOX_ID` and
-remove the local passphrase and access-link files. The VM self-terminates
-after 30 minutes.
+remove the local passphrase and access-link files. The VM shuts down after
+15 minutes without a gateway request and has a 30-minute maximum lifetime.
+The idle watcher reads a private NGINX counter and keeps no request logs.
 
 The preview publishes a Modal Connect Token endpoint for the gateway only.
 The gateway streams API responses, strips the Modal cookie before proxying,
 and forwards the application bearer separately. Hosted builds continue to
-use the direct API origin. The preview contains synthetic evidence only.
+use the direct API origin. The preview includes the synthetic regression
+fixtures and the [public university policy pilot](public-policy-pilot.md).
 
 ## Modal qualification
 
