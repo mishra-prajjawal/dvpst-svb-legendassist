@@ -6,6 +6,11 @@ on:
         description: Approved full commit SHA on main
         type: string
         required: true
+      scope:
+        description: Publish the example or the live checker
+        type: choice
+        options: [example, live]
+        default: example
 permissions:
   contents: read
 concurrency:
@@ -13,8 +18,44 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && github.sha == inputs.candidate_sha
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.candidate_sha && inputs.scope == 'live'
     uses: ./.github/workflows/verify.yml
+  verify-example:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.candidate_sha && inputs.scope == 'example'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: make verify-deploy
+  release-example:
+    needs: verify-example
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    env:
+      RELEASE_CANDIDATE: ${{ inputs.candidate_sha }}
+      APPROVED_EXAMPLE_SHA: ${{ vars.APPROVED_EXAMPLE_SHA }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check example approval and install pinned Vercel CLI
+        run: |
+          test "$APPROVED_EXAMPLE_SHA" = "$GITHUB_SHA"
+          npm install --global --no-audit --no-fund vercel@68.7.0
+      - name: Publish reviewed static example
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
+          STATIC_PRIVACY_OPERATOR: ${{ vars.STATIC_PRIVACY_OPERATOR }}
+          STATIC_PRIVACY_CONTACT: ${{ vars.STATIC_PRIVACY_CONTACT }}
+          STATIC_PRIVACY_LOG_RETENTION: ${{ vars.STATIC_PRIVACY_LOG_RETENTION }}
+        run: bash scripts/deploy.sh example
   release:
     needs: verify
     runs-on: ubuntu-24.04
