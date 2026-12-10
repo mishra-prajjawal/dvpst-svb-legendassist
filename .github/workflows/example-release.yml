@@ -1,0 +1,57 @@
+name: Release approved example
+on:
+  pull_request:
+    paths:
+      - .github/workflows/example-release.yml
+      - scripts/build-example-release.py
+      - scripts/deploy-example.sh
+      - tests/deploy-example.sh
+      - apps/web/public/example.html
+      - apps/web/public/example.css
+      - apps/web/public/credevia-icon.svg
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Approved full commit SHA on main
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'production-release' || format('example-{0}', github.ref) }}
+  cancel-in-progress: false
+jobs:
+  verify-example:
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && github.sha == inputs.candidate_sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash tests/deploy-example.sh
+  release-example:
+    needs: verify-example
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    env:
+      RELEASE_CANDIDATE: ${{ inputs.candidate_sha }}
+      APPROVED_EXAMPLE_SHA: ${{ vars.APPROVED_EXAMPLE_SHA }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check example approval and install pinned Vercel CLI
+        run: |
+          test "$APPROVED_EXAMPLE_SHA" = "$GITHUB_SHA"
+          npm install --global --no-audit --no-fund vercel@68.7.0
+      - name: Publish the reviewed example
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
+        run: bash scripts/deploy-example.sh

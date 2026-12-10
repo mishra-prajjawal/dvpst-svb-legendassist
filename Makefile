@@ -7,6 +7,7 @@ verify-config:
 	bash scripts/verify.sh --config
 verify-deploy:
 	bash tests/deploy.sh
+	bash tests/deploy-example.sh
 
 .PHONY: verify-backend
 verify-backend:

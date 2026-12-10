@@ -3,18 +3,16 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 [[ ${GITHUB_REF:-} == refs/heads/main ]] || { echo 'Deployments require main.' >&2; exit 2; }
-release_mode=${1:-}
-case $release_mode in
+case ${1:-} in
+    example) exec bash scripts/deploy-example.sh ;;
     staging)
         environment=staging
         vercel_environment=preview
         web_origin_expected=${STAGING_WEB_ORIGIN:?}
         ;;
-    production|example)
-        approved_sha=${APPROVED_RELEASE_SHA:-}
-        if [[ $release_mode == example ]]; then approved_sha=${APPROVED_EXAMPLE_SHA:-}; fi
+    production)
         [[ ${GITHUB_EVENT_NAME:-} == workflow_dispatch && ${RELEASE_CANDIDATE:-} == "${GITHUB_SHA:?}" \
-           && $approved_sha == "$GITHUB_SHA" ]] || {
+           && ${APPROVED_RELEASE_SHA:-} == "$GITHUB_SHA" ]] || {
             echo 'Production requires dispatch of the approved candidate SHA.' >&2; exit 2;
         }
         environment=production
@@ -52,40 +50,7 @@ guarded_candidate() {
     vercel_id "$1"
 }
 
-smoke_static() {
-    local origin=$1 path status
-    shift
-    for path in / /example /privacy; do
-        status=$(curl -sS --max-time 8 "$@" -D "$scratch/headers" -o "$scratch/body" -w '%{http_code}' "$origin$path")
-        [[ $status == 200 ]]
-        grep -Ei "^content-security-policy:.*script-src 'none'" "$scratch/headers" >/dev/null
-        if [[ $path == /privacy ]]; then
-            grep -Fq '<h1>Example site privacy</h1>' "$scratch/body"
-        else
-            grep -Fq 'The live checker is unavailable.' "$scratch/body"
-        fi
-    done
-    for path in /plan /api/v1/institutions; do
-        [[ $(curl -sS --max-time 8 "$@" -o /dev/null -w '%{http_code}' "$origin$path") == 404 ]]
-    done
-}
-
 printf 'x-vercel-protection-bypass: %s\n' "$VERCEL_AUTOMATION_BYPASS_SECRET" > "$scratch/auth"
-if [[ $release_mode == example ]]; then
-    python3 scripts/build-example-release.py "$scratch/deploy"
-    jq -n --arg org "$VERCEL_ORG_ID" --arg project "$VERCEL_PROJECT_ID" \
-        '{orgId: $org, projectId: $project}' > "$scratch/deploy/.vercel/project.json"
-    cd "$scratch/deploy"
-    web_origin=$(vercel deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN" --meta "credeviaSha=$GITHUB_SHA")
-    candidate_id=$(guarded_candidate "$web_origin")
-    smoke_static "$web_origin" -H "@$scratch/auth"
-    vercel promote "$web_origin" --yes --token="$VERCEL_TOKEN"
-    [[ $(vercel_id "$web_origin_expected") == "$candidate_id" ]]
-    smoke_static "$web_origin_expected"
-    printf 'Example candidate %s is served by Vercel deployment %s\n' "$GITHUB_SHA" "$candidate_id"
-    exit
-fi
-
 for file in apps/api/Dockerfile apps/web/package.json apps/web/package-lock.json; do
     [[ -f $file ]] || { echo "Deployable target missing: $file" >&2; exit 1; }
 done
