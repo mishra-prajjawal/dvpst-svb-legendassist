@@ -479,3 +479,26 @@ and Vercel scopes returned zero projects. The owner still needs to configure
 the deployment environment and confirm the Vercel project. No public
 candidate was deployed. The prior API and onboarding performance misses,
 the held-out set, and hosted recovery remain live gates.
+
+### Standalone example PR and remaining gates
+
+The example candidate `a2e0b1b` is based on the remote initial commit.
+[PR #1](https://github.com/mishra-prajjawal/dvpst-svb-legendassist/pull/1)
+passed its GitHub Actions verification. The separate publication job was
+skipped on the PR. The candidate also passed a read-only, network-disabled
+Docker build and local deployment-stub checks. The static workflow checks
+protection on all three pages and public serving identity after promotion.
+
+The live track at `436154c` passed `verify-web` with API timing, six provider
+simulations, five browser checks, restricted staging SQL, worker recovery,
+and the 25-institution corpus simulation. The client contract, deployment
+stubs, and workflow lint passed. The 15-minute workload schedule passed
+virtual-clock checks. Isolated qualification still needs a runner with three
+separate CPU allocations. The 50 draft inputs include 42 planned held-out
+profiles and eight development profiles. They have zero independent labels.
+The scorer correctly refused a synthetic release set with 29 held-out cases
+and accepted the same otherwise passing set at 30.
+
+No second paid smoke, hosted publication, or participant pilot was run.
+The [release readiness checklist](release-readiness.md) tracks the owner
+setup, reconciliation, and validation that remain.
