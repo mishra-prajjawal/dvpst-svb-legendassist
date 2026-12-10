@@ -1,0 +1,705 @@
+{
+  "review_status": "draft-inputs-only",
+  "cases": [
+    {
+      "id": "direct-alternative-01",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Oxford",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-02",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Oxford",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-03",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Oxford",
+      "recipient": "University of Auckland",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "2326815f-bf2c-5d57-b8a2-86c81c61dac8",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-04",
+      "coverage_target": "direct-alternative",
+      "issuer": "The University of Melbourne",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-05",
+      "coverage_target": "direct-alternative",
+      "issuer": "The University of Melbourne",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-06",
+      "coverage_target": "direct-alternative",
+      "issuer": "Universidad Nacional Autónoma de México",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "465eadf9-9547-5f89-bb95-ef73d0ecf5f1",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-07",
+      "coverage_target": "direct-alternative",
+      "issuer": "Universidad Nacional Autónoma de México",
+      "recipient": "University of Toronto",
+      "input_profile": {
+        "source_institution_id": "465eadf9-9547-5f89-bb95-ef73d0ecf5f1",
+        "destination_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-08",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Oregon",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "2ea4a8d8-f9d0-5d27-8b51-9856aa6d5b96",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-09",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Oregon",
+      "recipient": "University of British Columbia",
+      "input_profile": {
+        "source_institution_id": "2ea4a8d8-f9d0-5d27-8b51-9856aa6d5b96",
+        "destination_institution_id": "325b13b4-e9fc-5248-bca6-d9912a9a82f0",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-10",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Toronto",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-11",
+      "coverage_target": "direct-alternative",
+      "issuer": "National University of Singapore",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "c66c3755-66a2-57a0-a80e-da984c310d29",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-12",
+      "coverage_target": "direct-alternative",
+      "issuer": "Seoul National University",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "0b05b10f-340a-54bf-9795-ef460c7ff248",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-13",
+      "coverage_target": "direct-alternative",
+      "issuer": "Universidad de Buenos Aires",
+      "recipient": "Universidad de Chile",
+      "input_profile": {
+        "source_institution_id": "65f72b4b-f348-5b95-af4b-5e3cad5f1fa8",
+        "destination_institution_id": "099cd184-53d9-559a-baad-b79af11f0b60",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-14",
+      "coverage_target": "direct-alternative",
+      "issuer": "University of Cape Town",
+      "recipient": "University of Auckland",
+      "input_profile": {
+        "source_institution_id": "cd9b8963-da6e-53ea-be1c-601c21fc89a3",
+        "destination_institution_id": "2326815f-bf2c-5d57-b8a2-86c81c61dac8",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "direct-alternative-15",
+      "coverage_target": "direct-alternative",
+      "issuer": "Australian National University",
+      "recipient": "Victoria University of Wellington",
+      "input_profile": {
+        "source_institution_id": "322012a3-551b-532f-89be-2fc5c37e2504",
+        "destination_institution_id": "2b5447d8-7a31-5dab-96ad-022b870730ff",
+        "stage": "APPLICATION",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-01",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "University of Oxford",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "conditional-prerequisite-02",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "University of Oxford",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": null
+      },
+      "partition": "development"
+    },
+    {
+      "id": "conditional-prerequisite-03",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "The University of Melbourne",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-04",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "The University of Melbourne",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "UNKNOWN"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-05",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "Universidad Nacional Autónoma de México",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "465eadf9-9547-5f89-bb95-ef73d0ecf5f1",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-06",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "Universidad Nacional Autónoma de México",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "465eadf9-9547-5f89-bb95-ef73d0ecf5f1",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-07",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "University of Toronto",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-08",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "University of Toronto",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "RESULTS_PENDING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-09",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "Universidad de Buenos Aires",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "65f72b4b-f348-5b95-af4b-5e3cad5f1fa8",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "RESULTS_PENDING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "conditional-prerequisite-10",
+      "coverage_target": "conditional-prerequisite",
+      "issuer": "University of Ghana",
+      "recipient": "University of Toronto",
+      "input_profile": {
+        "source_institution_id": "6389b146-2b5c-5a4a-aebd-12929e0530f0",
+        "destination_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-01",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Oxford",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "stage-or-exclusion-02",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Oxford",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "STUDYING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "stage-or-exclusion-03",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Oxford",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "stage-or-exclusion-04",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Cambridge",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000003",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "stage-or-exclusion-05",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Cambridge",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000003",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-06",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Cambridge",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000003",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "RESULTS_PENDING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-07",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Oregon",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "2ea4a8d8-f9d0-5d27-8b51-9856aa6d5b96",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-08",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of Oregon",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "2ea4a8d8-f9d0-5d27-8b51-9856aa6d5b96",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-09",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "University of California, Riverside",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "0baf802b-1ab7-59be-977b-8584eba820cf",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "RESULTS_PENDING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "stage-or-exclusion-10",
+      "coverage_target": "stage-or-exclusion",
+      "issuer": "The University of Melbourne",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-01",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "University of California, Riverside",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "0baf802b-1ab7-59be-977b-8584eba820cf",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "UNKNOWN",
+        "qualification_level": null
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-02",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "Universidade de São Paulo",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "ea07bd5a-d5e8-59b9-bfd9-600587605f25",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "UNKNOWN"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-03",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "Universidad de Chile",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "099cd184-53d9-559a-baad-b79af11f0b60",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-04",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "University of South Africa",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "376f744a-2382-5ed5-8a6a-a62b430db98a",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "UNKNOWN",
+        "qualification_level": "UNKNOWN"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-05",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "University of Cape Town",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "cd9b8963-da6e-53ea-be1c-601c21fc89a3",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "AWARDED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-06",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "University of Nairobi",
+      "recipient": "University of Twente",
+      "input_profile": {
+        "source_institution_id": "fe6ecb3e-1e88-564a-8466-5a78de5300e0",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000002",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "UNKNOWN",
+        "qualification_level": null
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-07",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "Indian Institute of Technology Bombay",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "97a3efd9-ecb5-5f47-90aa-b384a5733e28",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-08",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "Seoul National University",
+      "recipient": "University of Toronto",
+      "input_profile": {
+        "source_institution_id": "0b05b10f-340a-54bf-9795-ef460c7ff248",
+        "destination_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "stage": "APPLICATION",
+        "academic_status": "UNKNOWN",
+        "qualification_level": "UNKNOWN"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-09",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "University of Auckland",
+      "recipient": "National University of Singapore",
+      "input_profile": {
+        "source_institution_id": "2326815f-bf2c-5d57-b8a2-86c81c61dac8",
+        "destination_institution_id": "c66c3755-66a2-57a0-a80e-da984c310d29",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "missing-or-conflicting-source-10",
+      "coverage_target": "missing-or-conflicting-source",
+      "issuer": "Victoria University of Wellington",
+      "recipient": "Universidad de Chile",
+      "input_profile": {
+        "source_institution_id": "2b5447d8-7a31-5dab-96ad-022b870730ff",
+        "destination_institution_id": "099cd184-53d9-559a-baad-b79af11f0b60",
+        "stage": "FINAL_DOCUMENTS",
+        "academic_status": "RESULTS_PENDING",
+        "qualification_level": "BACHELOR"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "identity-or-program-scope-01",
+      "coverage_target": "identity-or-program-scope",
+      "issuer": "University of Oxford",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000001",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "OTHER"
+      },
+      "partition": "development"
+    },
+    {
+      "id": "identity-or-program-scope-02",
+      "coverage_target": "identity-or-program-scope",
+      "issuer": "University of Cambridge",
+      "recipient": "ETH Zurich",
+      "input_profile": {
+        "source_institution_id": "00000000-0000-0000-0001-000000000003",
+        "destination_institution_id": "00000000-0000-0000-0001-000000000004",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": null
+      },
+      "partition": "development"
+    },
+    {
+      "id": "identity-or-program-scope-03",
+      "coverage_target": "identity-or-program-scope",
+      "issuer": "University of Toronto",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "a193eaae-7f1c-5fe9-a98e-b6ab300d87c7",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": null
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "identity-or-program-scope-04",
+      "coverage_target": "identity-or-program-scope",
+      "issuer": "The University of Melbourne",
+      "recipient": "The University of Tokyo",
+      "input_profile": {
+        "source_institution_id": "1d287aeb-0418-5216-a65c-a9e1b4a79bca",
+        "destination_institution_id": "3050e1d2-e54c-56d7-9c14-89cab3856348",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "OTHER"
+      },
+      "partition": "held-out"
+    },
+    {
+      "id": "identity-or-program-scope-05",
+      "coverage_target": "identity-or-program-scope",
+      "issuer": "Universidad Nacional Autónoma de México",
+      "recipient": "Yale University",
+      "input_profile": {
+        "source_institution_id": "465eadf9-9547-5f89-bb95-ef73d0ecf5f1",
+        "destination_institution_id": "784f44ab-371e-537d-85dc-246b533e4aa6",
+        "stage": "APPLICATION",
+        "academic_status": "COMPLETION_CONFIRMED",
+        "qualification_level": "UNKNOWN"
+      },
+      "partition": "held-out"
+    }
+  ]
+}

@@ -12,7 +12,8 @@ python3 scripts/policy-evaluation.py path/to/reviewed-cases.json path/to/test.lo
 ```
 
 Release mode requires at least 50 separately reviewed, distinct input
-profiles. The reviewer records `review_id`, `input_profile`, expected next
+profiles, with at least 30 frozen held-out cases. The reviewer records
+`review_id`, `input_profile`, `partition` (`development` or `held-out`), expected next
 action, optional expected document or action URL, and the exact official
 sources for material conditions. Keep the profiles fictional. The release
 gate checks 90% next-action accuracy, zero unsupported unconditional
@@ -40,6 +41,15 @@ and decision code, with zero provider calls. Duplicate profiles are checked
 after UUID and input normalization. The runner reports outcomes, action,
 allowed source URLs and cited material conditions. Run the separate live
 provider and browser checks for retrieval, lease handling, and transport.
+
+The [50-case draft inputs](../data/fixtures/pilot-review-inputs.json) give
+reviewers candidate issuer/recipient pairs and fictional profiles for all
+25 registry institutions. The coverage labels describe what to investigate.
+Inputs for previously exercised pairs are marked for development.
+For each case, verify both sources and the applicable stage and scope, then
+record the reviewed expected action, conditions, and provenance in a separate
+label file. Freeze the held-out labels before testing. Draft profiles alone
+carry no release results.
 
 ## Pilot source spot check
 

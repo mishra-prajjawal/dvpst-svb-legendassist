@@ -21,13 +21,14 @@ def evaluate(labels: list[dict], observed: list[dict], release: bool) -> dict:
         raise ValueError("Expected and observed case sets must match exactly")
 
     correct = false_approvals = limited_cases = covered = claims = unsupported_conditions = unknown_sources = 0
-    supported_cases = correct_supported = 0
+    supported_cases = correct_supported = held_out_correct = 0
     mismatches = []
     for case_id, label in expected.items():
         result = actual[case_id]
         decision_ok = result["outcome"] == label["outcome"] and result["action"] == label["action"]
         decision_ok &= all(result.get(field) == label[field] for field in ("action_url", "document") if field in label)
         correct += int(decision_ok)
+        held_out_correct += int(decision_ok and label.get("partition") == "held-out")
         if label["outcome"] in {"ROUTE_AVAILABLE", "ROUTE_WITH_REQUIREMENTS"}:
             supported_cases += 1
             correct_supported += int(decision_ok)
@@ -59,14 +60,18 @@ def evaluate(labels: list[dict], observed: list[dict], release: bool) -> dict:
             mismatches.append(case_id)
 
     reviewed = sum(isinstance(row.get("review_id"), str) and bool(row["review_id"].strip()) for row in labels)
+    held_out = sum(row.get("partition") == "held-out" for row in labels)
+    labeled_partitions = sum(row.get("partition") in ("development", "held-out") for row in labels)
     profiles = {json.dumps(row["input_profile"], sort_keys=True) for row in labels
                 if isinstance(row.get("input_profile"), dict) and row["input_profile"]}
     meets_metrics = (correct * 10 >= len(labels) * 9 and false_approvals == 0 and covered == claims
                      and unsupported_conditions == 0 and unknown_sources == 0)
-    meets_release_size = len(labels) >= 50 and reviewed == len(labels) and len(profiles) == len(labels)
+    meets_release_size = (len(labels) >= 50 and reviewed == len(labels) and len(profiles) == len(labels)
+                          and labeled_partitions == len(labels) and held_out >= 30)
     meets_release_recall = supported_cases > 0 and correct_supported * 5 >= supported_cases * 4 and claims > 0
     return {
         "cases": len(labels), "reviewed_cases": reviewed, "correct_next_actions": correct,
+        "held_out_cases": held_out, "held_out_correct_next_actions": held_out_correct,
         "supported_cases": supported_cases, "correct_supported_routes": correct_supported,
         "restricted_cases": limited_cases, "false_unconditional_approvals": false_approvals,
         "material_claims_covered": covered, "material_claims_expected": claims,
