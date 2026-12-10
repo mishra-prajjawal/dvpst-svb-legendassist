@@ -1,8 +1,9 @@
 # Release the approved candidate
 
-Use **example** to publish the static fallback or **live** to release the
-invited test-user checker. Both scopes require the exact `main` SHA and an
-owner review on the GitHub `production` environment.
+The example and the invited test-user checker have separate workflows.
+Each requires the exact `main` SHA and owner review on the GitHub
+`production` environment.
+[Candidate and gate status](release-readiness.md)
 
 ## Shared GitHub and Vercel setup
 
@@ -17,19 +18,8 @@ owner review on the GitHub `production` environment.
 
 ## Example release
 
-1. Review the static notice. It describes the example and links to
-   [Vercel’s privacy notice](https://vercel.com/legal/privacy-notice).
-   The static site accepts no sign-in or submissions and has no analytics.
-2. Record the current Vercel deployment ID if a release is already serving
-   the domain. Set `APPROVED_EXAMPLE_SHA` to the exact reviewed `main` SHA.
-   Dispatch **Release approved candidate** with `scope=example` and review
-   the GitHub job. It builds `example` and `privacy` as static pages, checks
-   protected access and script restrictions, and confirms the plan and API
-   paths return 404 before promotion. It repeats the check on the serving
-   domain after promotion. This scope needs only the Vercel credentials.
-3. Verify the domain is serving the recorded candidate. To roll back,
-   restore the previous Vercel deployment. If this is the first release,
-   remove the public domain assignment or pause public traffic in Vercel.
+Use [Release approved example](example-release.md). The independent
+workflow can publish the fictional example while live gates are being closed.
 
 ## Live checker
 
@@ -37,6 +27,23 @@ Complete local provider staging, the [25-institution discovery pilot](corpus-pil
 [50-case evaluation](policy-evaluation.md), and the master release gates before approving a SHA.
 Record performance, billing, provider regions, processor review, migration
 and restore evidence, previous deployment IDs, and Render fallback.
+
+For the sustained API workload, use a Docker runner with at least three
+schedulable CPUs. Assign separate CPUs to PostgreSQL and the load generator.
+Match the API limit of one CPU and 500 MB and measure Lighthouse separately.
+The example below assumes CPUs 0–2 are available.
+
+```sh
+VERIFY_QUALIFY=1 VERIFY_QUALIFY_SUSTAINED=1 VERIFY_API_TIMING=1 \
+VERIFY_API_CPUS=1 VERIFY_API_NANOCPUS=1000000000 VERIFY_API_CPUSET=0 \
+VERIFY_DB_CPUS=1 VERIFY_DB_NANOCPUS=1000000000 VERIFY_DB_CPUSET=1 \
+taskset -c 2 make verify-backend
+```
+
+The two paced normal mixes run for a combined 15 minutes, followed by a
+batched overload phase. Record both normal p99s against 13 ms, error counts,
+rejections, and the observed peak in-flight count. The 1,000 seeded sessions
+describe the workload population. Report simultaneous requests separately.
 
 | Service | Required settings and verification |
 | --- | --- |
@@ -58,7 +65,7 @@ release until their approvals and checks are complete.
    read that schema. Load the approved registry and policy reviews. Set
    backend runtime credentials in Railway. Enable live providers and
    telemetry independently after their release checks.
-3. Dispatch **Release approved candidate** on `main` with `scope=live` and the full SHA.
+3. Dispatch **Release approved live checker** on `main` with the full SHA.
    GitHub reruns credential-free verification before production approval.
    The release confirms that Railway serves the new API, builds a protected
    Vercel candidate against it, and promotes that candidate after its smoke.

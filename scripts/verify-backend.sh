@@ -209,7 +209,9 @@ qualification_status=0
 if [[ ${VERIFY_QUALIFY:-} == 1 ]]; then
     pg -c 'TRUNCATE credevia.admission'
     pg < apps/api/tests/benchmark.sql
-    python3 scripts/journey-load.py --qualification || qualification_status=$?
+    load_flags=(--qualification)
+    if [[ ${VERIFY_QUALIFY_SUSTAINED:-} == 1 ]]; then load_flags+=(--sustained); fi
+    python3 scripts/journey-load.py "${load_flags[@]}" || qualification_status=$?
     pg <<'SQL'
 SELECT terminal.kind, count(*) AS jobs,
        round((1000 * percentile_cont(0.99) WITHIN GROUP

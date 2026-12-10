@@ -35,13 +35,16 @@ def call(path, *, token=None, body=None, key=None, profile=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qualification", action="store_true")
+    parser.add_argument("--sustained", action="store_true", help="Use 15 minutes of normal qualification traffic")
     parser.add_argument("--requests", type=int, default=50)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--write-percent", type=int, choices=(10, 30), default=10)
     args = parser.parse_args()
     if args.qualification:
-        qualification()
+        qualification(sustained=args.sustained)
         return
+    if args.sustained:
+        parser.error("--sustained requires --qualification")
     if not 1 <= args.requests <= 2000 or not 1 <= args.workers <= 50:
         parser.error("request or concurrency limit exceeded")
     auth = call("/v1/auth/login", body={"username": "testuser", "password": os.environ["TEST_DEMO_PASSWORD"]})
@@ -86,7 +89,7 @@ def main():
 
 
 
-def qualification():
+def qualification(*, sustained=False):
     body = {"schema_version": 1, "stage": "APPLICATION", "academic_status": "COMPLETION_CONFIRMED",
             "source_institution_id": "00000000-0000-0000-0000-000000000001",
             "destination_institution_id": "00000000-0000-0000-0000-000000000002"}
@@ -113,22 +116,26 @@ def qualification():
         return operation, status, (time.monotonic() - started) * 1000, profile
 
     failed = False
-    for phase, duration, rate, writes in [("warmup", 20, 5, 0), ("normal-90-10", 120, 10, 1),
-                                          ("normal-70-30", 120, 10, 3), ("overload", 10, 40, 3)]:
+    normal_seconds = 450 if sustained else 120
+    for phase, duration, rate, writes in [("warmup", 20, 5, 0), ("normal-90-10", normal_seconds, 10, 1),
+                                          ("normal-70-30", normal_seconds, 10, 3), ("overload", 10, 40, 3)]:
         results = []
         pending = set()
         started = time.monotonic()
         peak = 0
+        burst = phase == "overload"
+        batch = 20 if sustained and burst else 1
         with ThreadPoolExecutor(max_workers=24) as executor:
             for number in range(duration * rate):
-                time.sleep(max(0, started + number / rate - time.monotonic()))
+                offset = (number // batch * batch) / rate
+                time.sleep(max(0, started + offset - time.monotonic()))
                 done = {item for item in pending if item.done()}
                 results.extend(item.result() for item in done)
                 pending.difference_update(done)
                 if len(pending) >= 24:
                     results.append(("scheduler", "overload", 0, {}))
                     continue
-                pending.add(executor.submit(measure, number, writes, rate, phase == "overload"))
+                pending.add(executor.submit(measure, number, writes, rate, burst))
                 peak = max(peak, len(pending))
             results.extend(item.result() for item in pending)
         counts = Counter(f"{operation}:{status}" for operation, status, _, _ in results)
@@ -145,6 +152,7 @@ def qualification():
                 stages.setdefault(stage, []).append(ms)
         print(json.dumps({"phase": phase, "configured_sessions": 1000,
                           "offered_rps": rate, "peak_in_flight": peak,
+                          "submission_batch_size": batch,
                           "wall_seconds": round(time.monotonic() - started, 2),
                           "counts": counts, "milliseconds": latency,
                           "stage_p99_ms": {stage: round(sorted(values)[ceil(len(values) * 0.99) - 1], 3)
