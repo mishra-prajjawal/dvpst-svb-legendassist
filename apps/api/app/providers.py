@@ -172,7 +172,8 @@ class Providers:
             return None
         return Page(target.canonical_url, normalize(text), datetime.now(timezone.utc) - timedelta(seconds=60))
 
-    async def extract(self, target: Target, page: Page, dispatch: Dispatch) -> tuple[Candidate, ...]:
+    async def extract(self, target: Target, page: Page, dispatch: Dispatch,
+                      *, anchors: tuple[str, ...] = ()) -> tuple[Candidate, ...]:
         if len(page.text.encode()) > 9_000:
             return ()
         body = {
@@ -184,10 +185,14 @@ class Providers:
                 "Classify issue, accept, exclude, requirement, or award_required. Use COMPLETION for "
                 "proof of completed degree requirements and AWARD for formal conferral. Each passage "
                 "must be an exact quotation supporting the rule. Include separate quotations for distinct "
-                "companion document requirements. Do not infer or broaden the stated policy."
+                "companion document requirements. Do not infer or broaden the stated policy. "
+                "When review_anchors are supplied, assess each anchor in its surrounding context. "
+                "Return only rules supported by a quotation containing the corresponding anchor. "
+                "Omit an anchor if the nearby text contradicts it or leaves its meaning unclear."
             ),
             "input": json.dumps({"role": target.role, "stage": target.stage.value,
-                                 "language": target.language, "public_policy": page.text}, ensure_ascii=False),
+                                 "language": target.language, "public_policy": page.text,
+                                 "review_anchors": anchors}, ensure_ascii=False),
             "text": {"format": {"type": "json_schema", "name": "policy_rules",
                                 "strict": True, "schema": Extraction.model_json_schema()}},
         }

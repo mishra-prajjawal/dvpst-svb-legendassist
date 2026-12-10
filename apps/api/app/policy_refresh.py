@@ -9,7 +9,7 @@ from .providers import PRICE_VERSION, Page, ProviderUnavailable, Providers, Targ
 from .settings import ProviderSettings
 
 
-def reviewed_context(page: Page, anchors: list[str]) -> Page | None:
+def reviewed_context(page: Page, anchors: tuple[str, ...]) -> Page | None:
     ranges = []
     for anchor in anchors:
         start = page.text.find(anchor)
@@ -108,12 +108,12 @@ class PolicyRefresh:
         """, (identity, target.role, target.stage.value, target.canonical_url))
         if not 1 <= len(reviews) <= 8:
             return
-        anchors = [normalize(review["anchor"]) for review in reviews]
+        anchors = tuple(normalize(review["anchor"]) for review in reviews)
         try:
             page = await self.providers.discover(target, dispatch)
             if page is None or (context := reviewed_context(page, anchors)) is None:
                 return
-            candidates = await self.providers.extract(target, context, dispatch)
+            candidates = await self.providers.extract(target, context, dispatch, anchors=anchors)
         except ProviderUnavailable:
             return
         matched = set()

@@ -252,6 +252,10 @@ if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
             < apps/api/tests/provider_cases.py | tee "$temp/provider-evaluation"
     ) || live_status=$?
     live_usage
+    pg -c "SELECT i.display_name,r.role,r.stage,count(*) AS approved, count(v.rule_id) AS verified
+        FROM credevia.policy_reviews r JOIN credevia.institutions i ON i.id=r.institution_id
+        LEFT JOIN credevia.policy_verifications v ON v.rule_id=r.id
+        WHERE r.active GROUP BY i.display_name,r.role,r.stage ORDER BY i.display_name,r.role,r.stage"
     ((live_status == 0)) || exit "$live_status"
     python3 scripts/policy-evaluation.py data/fixtures/pilot-evaluation.json "$temp/provider-evaluation"
 fi

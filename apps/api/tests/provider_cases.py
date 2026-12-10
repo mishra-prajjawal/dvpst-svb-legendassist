@@ -62,9 +62,11 @@ async def main():
                             "results": [{"url": url, "text": "\n".join(by_url[url])}], "costDollars": {"total": 0.001}})
         assert endpoint == RESPONSES_URL
         assert data["model"] == "gpt-6-luna" and data["service_tier"] == "fast" and data["store"] is False
-        public_text = json.loads(data["input"])["public_policy"]
+        request_input = json.loads(data["input"])
+        public_text = request_input["public_policy"]
         rules = [rule for mapping in by_url.values() for anchor, rule in mapping.items() if anchor in public_text]
         rules = list({rule["passage"]: rule for rule in rules}.values())
+        assert set(request_input["review_anchors"]) == {rule["passage"] for rule in rules}
         return payload({"status": "completed", "service_tier": "fast", "usage": {"input_tokens": 200, "output_tokens": 60},
                         "output": [{"type": "message", "content": [{"type": "output_text",
                             "text": json.dumps({"rules": rules})}]}]})
@@ -185,7 +187,9 @@ async def main():
         oxford, eth, twente, cambridge = "University of Oxford", "ETH Zurich", "University of Twente", "University of Cambridge"
         cold = await begin(oxford, eth, "APPLICATION", "COMPLETION_CONFIRMED", first, key="private-canary-" + str(uuid4()))
         plan = await complete(cold, first)
-        assert plan["clarification"] == "BACHELOR_DEGREE" and plan["outcome"] == "ASK_ADMISSIONS", plan["outcome"]
+        assert plan["clarification"] == "BACHELOR_DEGREE" and plan["outcome"] == "ASK_ADMISSIONS", (
+            plan["outcome"], plan["clarification"], sorted({item["url"] for item in plan["evidence"]}),
+        )
         assert len(case_calls) == 6
         root = "/v1/jobs/" + cold["job_id"]
         key, answers = str(uuid4()), {"qualification_level": "BACHELOR"}

@@ -25,6 +25,9 @@ The smoke runs the ASGI application with real transport, then verifies the
 browser on the resulting database. The web service receives no provider keys.
 The `provider_http_status` summary groups HTTP codes and transport failures
 by provider operation, including when an assertion ends the smoke early.
+The database summary reports approved and verified anchors by public
+institution, role, and stage. Use it to distinguish an accessible API from
+a policy result that can be published.
 
 PostgreSQL enforces the $2 daily and $20 lifetime ledger limits, with a
 $0.50 local stage cap and an $8 hosted live ceiling. Exa uses at most 10
