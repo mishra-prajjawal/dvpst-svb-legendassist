@@ -52,9 +52,6 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           PRODUCTION_WEB_ORIGIN: ${{ vars.PRODUCTION_WEB_ORIGIN }}
-          STATIC_PRIVACY_OPERATOR: ${{ vars.STATIC_PRIVACY_OPERATOR }}
-          STATIC_PRIVACY_CONTACT: ${{ vars.STATIC_PRIVACY_CONTACT }}
-          STATIC_PRIVACY_LOG_RETENTION: ${{ vars.STATIC_PRIVACY_LOG_RETENTION }}
         run: bash scripts/deploy.sh example
   release:
     needs: verify

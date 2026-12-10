@@ -1,10 +1,7 @@
 """Assemble the script-free example and its scoped privacy notice for Vercel."""
 import json
-import os
-import re
 import shutil
 import sys
-from html import escape
 from pathlib import Path
 
 
@@ -22,25 +19,12 @@ LIVE_LINK = '<p><a href="/">Start a document check</a></p>'
 UNAVAILABLE = "The live checker is unavailable."
 
 
-def text_setting(name: str) -> str:
-    value = os.getenv(name, "").strip()
-    if not value or len(value) > 200 or not value.isprintable():
-        raise SystemExit(f"Supply the reviewed public value for {name}.")
-    return value
-
-
 def main(root: Path) -> None:
-    operator = escape(text_setting("STATIC_PRIVACY_OPERATOR"))
-    retention = escape(text_setting("STATIC_PRIVACY_LOG_RETENTION"))
-    email = text_setting("STATIC_PRIVACY_CONTACT")
-    if not re.fullmatch(r"[\w.%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", email, re.ASCII):
-        raise SystemExit("STATIC_PRIVACY_CONTACT must be a monitored public email address.")
-
     example = (PUBLIC / "example.html").read_text(encoding="utf-8")
     if example.count(LIVE_LINK) != 1:
         raise SystemExit("Check the live example link before building the static release.")
     example = example.replace(LIVE_LINK, f"<p>{UNAVAILABLE}</p>")
-    privacy = f'''<!doctype html>
+    privacy = '''<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -53,9 +37,9 @@ def main(root: Path) -> None:
   <header><a href="/">Credevia</a></header>
   <main>
     <h1>Example site privacy</h1>
-    <p>{operator} operates this example site. It has no sign-in, document submission, or analytics.</p>
-    <p>Vercel processes connection information to deliver and protect the site. {retention}</p>
-    <p>For privacy questions or requests, contact <a href="mailto:{email}">{email}</a>.</p>
+    <p>This Credevia hackathon example has no sign-in, document submission, or analytics.</p>
+    <p>Vercel hosts the example and may process connection information, such as your IP address, to deliver the pages.</p>
+    <p><a href="https://vercel.com/legal/privacy-notice" rel="noreferrer">Vercel privacy notice</a></p>
     <a href="/example">View the fictional example</a>
   </main>
 </body>

@@ -32,9 +32,8 @@ elif [[ ${0##*/} == vercel && $1 == deploy ]]; then
         [[ $(jq -r '.orgId,.projectId' .vercel/project.json | sort -u) == synthetic ]]
         ! grep -Eiq '<(script|form|input)\b|Start a document check' .vercel/output/static/example.html
         grep -Fq 'Fictional institutions' .vercel/output/static/example.html
-        grep -Fq 'Sample &amp; Test' .vercel/output/static/privacy.html
-        grep -Fq 'mailto:privacy@example.invalid' .vercel/output/static/privacy.html
-        grep -Fq 'Delivery logs are kept for one day.' .vercel/output/static/privacy.html
+        grep -Fq 'https://vercel.com/legal/privacy-notice' .vercel/output/static/privacy.html
+        ! grep -Fq 'mailto:' .vercel/output/static/privacy.html
     fi
     echo https://preview.vercel.app
 elif [[ ${0##*/} == vercel && $1 == inspect ]]; then
@@ -118,11 +117,9 @@ if grep -q '^vercel alias set' "$TEST_LOG"; then exit 1; fi
 unset API_ORIGIN RAILWAY_TOKEN RAILWAY_SERVICE RAILWAY_PROJECT_ID
 if APPROVED_RELEASE_SHA="$GITHUB_SHA" bash "$temp/scripts/deploy.sh" example 2>/dev/null; then exit 1; fi
 if APPROVED_EXAMPLE_SHA="$GITHUB_SHA" bash "$temp/scripts/deploy.sh" production 2>/dev/null; then exit 1; fi
-if APPROVED_EXAMPLE_SHA="$GITHUB_SHA" bash "$temp/scripts/deploy.sh" example 2>/dev/null; then exit 1; fi
 [[ ! -s $TEST_LOG ]]
 
-export APPROVED_EXAMPLE_SHA="$GITHUB_SHA" STATIC_PRIVACY_OPERATOR='Sample & Test'
-export STATIC_PRIVACY_CONTACT=privacy@example.invalid STATIC_PRIVACY_LOG_RETENTION='Delivery logs are kept for one day.'
+export APPROVED_EXAMPLE_SHA="$GITHUB_SHA"
 for failure in public private_routes policy; do
     : > "$TEST_LOG"
     case $failure in

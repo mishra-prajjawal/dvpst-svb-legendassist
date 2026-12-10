@@ -17,10 +17,9 @@ owner review on the GitHub `production` environment.
 
 ## Example release
 
-1. Set `STATIC_PRIVACY_OPERATOR`, `STATIC_PRIVACY_CONTACT`, and
-   `STATIC_PRIVACY_LOG_RETENTION` to the reviewed public operator name,
-   monitored email, and statement about connection-log retention. The
-   example notice identifies Vercel as the host and displays these values.
+1. Review the static notice. It describes the example and links to
+   [Vercel’s privacy notice](https://vercel.com/legal/privacy-notice).
+   The static site accepts no sign-in or submissions and has no analytics.
 2. Record the current Vercel deployment ID if a release is already serving
    the domain. Set `APPROVED_EXAMPLE_SHA` to the exact reviewed `main` SHA.
    Dispatch **Release approved candidate** with `scope=example` and review
