@@ -437,3 +437,45 @@ no-script policy. Three isolated mobile audits scored 100 for Performance,
 Best Practices, and Accessibility. TBT was 0 ms and LCP was 759, 760, and
 763 ms. The onboarding spot check scored 92 with 364 ms TBT and 896 ms
 LCP. Its 99 threshold still needs a repeatable pass for this candidate.
+
+## 2026-12-10 · Release preparation and first live provider smoke
+
+The example release in `2acc02a` uses its own approved SHA and a Vercel-only
+job. The build contains the fictional example, a scoped privacy notice, and
+two assets. The command verifies protection on the generated URL and checks
+that private and API routes are absent before promoting the deployment.
+Local deployment stubs passed approval separation, protection, route, and
+header checks. Local Chromium and axe passed the built example and privacy
+pages at 320 and 1,440 pixels with only same-origin asset requests.
+At the owner's request, `196862d` removes the example's contact settings.
+Its notice identifies Vercel and links to the provider's privacy notice.
+Three Lighthouse 13.7.0 mobile runs on the example and three on its privacy
+page each scored 100 for Performance, Best Practices, and Accessibility.
+These audits served the locally built Vercel artifacts. The live checker
+still needs a reviewed notice for its actual data handling.
+
+The held-out runner in `aa62984` uses the production evidence loader and
+decision logic against a read-only connection to a disposable database.
+It correctly scored one stale public-policy smoke case and refused to pass
+the release gate with zero independent reviews. All six simulated provider
+cases, all five browser checks, the 25-institution corpus simulation,
+restricted migration replay, recovery, and contract checks passed.
+
+The live local smoke used the existing stage credentials, with application
+ceilings of five model requests and 60,000 tokens per rolling minute.
+Exa Search, Exa Contents, and OpenAI Responses each returned two HTTP 200s.
+OpenAI reported Fast and 727 input and 196 output tokens. The cold Oxford–ETH
+case produced `ASK_ADMISSIONS` without the qualification question and stopped
+the six-case run. Exa confirmed $0.010. The ledger held $0.020 of OpenAI
+reservations for reconciliation. The 25-institution live run has not started.
+The anchor-scoped prompt and verification summary in `db0f9a5` passed all
+six simulated provider cases and five browser checks after the change.
+No paid retry ran. The next live test needs the first run reconciled.
+See [DISC-001](../patchmonkey/provider-discovery.md).
+
+GitHub's workspace credential could read repository settings and received
+HTTP 403 when creating the `production` environment. The active Railway
+and Vercel scopes returned zero projects. The owner still needs to configure
+the deployment environment and confirm the Vercel project. No public
+candidate was deployed. The prior API and onboarding performance misses,
+the held-out set, and hosted recovery remain live gates.
