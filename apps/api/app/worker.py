@@ -43,15 +43,33 @@ async def read_rules(pool, request: JobInput):
     return [row for row in rows if row["live"] or (row["role"], row["canonical_url"]) not in live_sources]
 
 
-async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: DictRow, reporter: Reporter,
-                  refresh: PolicyRefresh | None = None) -> None:
-    request = JobInput.model_validate(job["request"])
+async def read_institutions(pool, request: JobInput):
     async with pool.connection() as conn:
         cursor = await conn.execute(
             "SELECT id,display_name,country FROM credevia.institutions WHERE id=ANY(%s) AND active",
             ([request.source_institution_id, request.destination_institution_id],),
         )
-        names = {row["id"]: row for row in await cursor.fetchall()}
+        return {row["id"]: row for row in await cursor.fetchall()}
+
+
+def plan_from_rows(request: JobInput, source: DictRow, destination: DictRow, rows: list[DictRow]):
+    rules = [
+        Rule(role=row["role"], scope=row["scope"], effective_at=row["effective_at"],
+             detail=RuleDetail.model_validate(row["predicates"]),
+             evidence=Evidence(id=row["id"], sourceVersionId=row["version_id"],
+                               title="Degree document policy", institution=row["display_name"],
+                               url=row["canonical_url"], retrievedAt=row["fetched_at"],
+                               scopeLabel=row["scope"], passage=row["excerpt"], language=row["language"]))
+        for row in rows if len(rows) <= 32
+    ]
+    return resolve(request, source["display_name"], destination["display_name"], rules,
+                   datetime.now(timezone.utc), international=source["country"] != destination["country"])
+
+
+async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: DictRow, reporter: Reporter,
+                  refresh: PolicyRefresh | None = None) -> None:
+    request = JobInput.model_validate(job["request"])
+    names = await read_institutions(pool, request)
 
     result = None
     source = names.get(request.source_institution_id)
@@ -61,17 +79,7 @@ async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: Dict
         if refresh is not None and len(rows) <= 32 and await refresh.refresh(job["id"], job["fence"], request, rows):
             rows = await read_rules(pool, request)
         try:
-            rules = [
-                Rule(role=row["role"], scope=row["scope"], effective_at=row["effective_at"],
-                     detail=RuleDetail.model_validate(row["predicates"]),
-                     evidence=Evidence(id=row["id"], sourceVersionId=row["version_id"],
-                                       title="Degree document policy", institution=row["display_name"],
-                                       url=row["canonical_url"], retrievedAt=row["fetched_at"],
-                                       scopeLabel=row["scope"], passage=row["excerpt"], language=row["language"]))
-                for row in rows if len(rows) <= 32
-            ]
-            plan = resolve(request, source["display_name"], destination["display_name"], rules,
-                           datetime.now(timezone.utc), international=source["country"] != destination["country"])
+            plan = plan_from_rows(request, source, destination, rows)
             result = Jsonb(plan.model_dump(mode="json"))
         except ValidationError:
             LOG.warning("Reviewed policy row failed validation")

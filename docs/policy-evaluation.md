@@ -20,6 +20,39 @@ decisions, 80% recall across eligible supported routes, and full coverage of
 labeled material claims. It also rejects undeclared sources and conditions
 without a reviewed label. The six pilot cases are a smoke baseline.
 
+## Run the reviewed release set
+
+```sh
+VERIFY_RELEASE_LABELS=/path/to/reviewed-cases.json \
+VERIFY_RELEASE_CORPUS=/path/to/reviewed-public-corpus.sql \
+make verify-backend
+```
+
+Use independently reviewed labels and a trusted snapshot of approved public
+rules and source versions. The input profile uses the `JobInput` fields,
+including institution UUIDs from the snapshot. Store the label file
+separately from output and record the snapshot version with the result.
+Keep original evidence timestamps so stale rules still fail closed.
+
+The harness imports the snapshot into a dedicated database in disposable
+Compose. The evaluation runs read-only through the production rule loader
+and decision code, with zero provider calls. Duplicate profiles are checked
+after UUID and input normalization. The runner reports outcomes, action,
+allowed source URLs and cited material conditions. Run the separate live
+provider and browser checks for retrieval, lease handling, and transport.
+
+## Pilot source spot check
+
+On 2026-12-10, Oxford still described its pre-conferral confirmation letter,
+and ETH Zurich still described the provisional route and accompanying records
+for its international bachelor’s application scope. Twente continued to require
+official graduation before the relevant final-enrolment statement. Cambridge
+updated its page on 2026-12-10 and still rules out provisional certificates.
+It describes the college proof-of-study letter as supplementary. These checks
+identify source scope for review. They establish no release-case labels or
+verification timestamps in PostgreSQL.
+[Oxford](https://www.ox.ac.uk/students/graduation/certificates) · [ETH Zurich](https://ethz.ch/en/studies/master/application/international-bachelor/application-documents/general-documents.html) · [Twente](https://www.utwente.nl/en/education/student-services/upcoming-students/enrolment/admission-enrolment-documents/) · [Cambridge](https://student-registry-help.admin.cam.ac.uk/hc/en-gb/articles/18970420434962-I-have-just-completed-my-studies-can-I-get-a-provisional-degree-certificate)
+
 ## Review queue for expanding the cases
 
 These scenarios are based on public pages checked on 2026-12-08. Review the

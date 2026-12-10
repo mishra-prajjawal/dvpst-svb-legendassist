@@ -2,11 +2,39 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 umask 077
+if [[ -n ${VERIFY_RELEASE_LABELS:-} || -n ${VERIFY_RELEASE_CORPUS:-} ]]; then
+    [[ -f ${VERIFY_RELEASE_LABELS:-} && -f ${VERIFY_RELEASE_CORPUS:-} ]] || {
+        echo 'Supply both the held-out labels and the reviewed corpus SQL for release evaluation.' >&2
+        exit 2
+    }
+fi
 if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
+    set +x
     [[ -f stage.env && ${VERIFY_PROVIDER_CASES:-} != 1 && ${VERIFY_MODAL_PREVIEW:-} != 1 ]] || {
         echo 'Live provider verification requires an ignored local stage.env and an isolated provider case.' >&2
         exit 2
     }
+    declare -A stage_values=()
+    while IFS='=' read -r name value || [[ -n $name ]]; do
+        case "$name" in
+            EXA_API_KEY|OPENAI_API_KEY|OPENAI_MODEL|OPENAI_STAGE_RPM|OPENAI_STAGE_TPM)
+                if [[ ${stage_values[$name]+set} || ! $value =~ ^[[:graph:]]+$ ]]; then
+                    printf 'Invalid or duplicate stage setting %s.\n' "$name" >&2
+                    exit 2
+                fi
+                stage_values[$name]=$value ;;
+        esac
+    done < stage.env
+    stage_names=(EXA_API_KEY OPENAI_API_KEY OPENAI_MODEL OPENAI_STAGE_RPM OPENAI_STAGE_TPM)
+    for name in "${stage_names[@]}"; do
+        [[ ${stage_values[$name]+set} ]] || { printf 'Missing stage setting %s.\n' "$name" >&2; exit 2; }
+    done
+    if [[ ${stage_values[OPENAI_MODEL]} != gpt-6-luna || ! ${stage_values[OPENAI_STAGE_RPM]} =~ ^[1-9][0-9]{0,6}$ \
+       || ! ${stage_values[OPENAI_STAGE_TPM]} =~ ^[1-9][0-9]{0,8}$ ]] ||
+       ((stage_values[OPENAI_STAGE_RPM] > 1000000 || stage_values[OPENAI_STAGE_TPM] > 100000000)); then
+        echo 'Use gpt-6-luna and valid positive OpenAI project RPM and TPM in stage.env.' >&2
+        exit 2
+    fi
 fi
 temp=$(mktemp -d)
 export VERIFY_PG_FILE="$temp/postgres"
@@ -216,13 +244,7 @@ if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
     }
     live_status=0
     (
-        set +x
-        while IFS='=' read -r name value; do
-            case "$name" in
-                EXA_API_KEY|OPENAI_API_KEY|OPENAI_MODEL|OPENAI_STAGE_RPM|OPENAI_STAGE_TPM)
-                    export "$name=$value" ;;
-            esac
-        done < stage.env
+        for name in "${stage_names[@]}"; do export "$name=${stage_values[$name]}"; done
         "${compose[@]}" run --no-deps -T --rm -e "TEST_PASSWORD=$password" \
             -e VERIFY_STAGE_PROVIDERS=1 -e PROVIDER_LIVE_ENABLED=1 -e EXA_API_KEY -e OPENAI_API_KEY -e OPENAI_MODEL \
             -e OPENAI_STAGE_RPM -e OPENAI_STAGE_TPM -e PROVIDER_PRICE_VERSION=2026-12-08 -e PROVIDER_SPEND_LIMIT_MICROUSD=500000 \
@@ -310,6 +332,18 @@ SQL
     "${compose[@]}" run --no-deps -T --rm -e PGHOST=db -e PGDATABASE=fresh -e PGUSER=credevia_corpus_test \
         --entrypoint sh api -c 'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' \
         < apps/api/tests/corpus_pilot.py
+fi
+
+if [[ -n ${VERIFY_RELEASE_LABELS:-} ]]; then
+    "${compose[@]}" exec -T db createdb -U postgres policy_eval
+    evaluation_pg() { "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d policy_eval; }
+    for migration in "${migrations[@]}"; do evaluation_pg < "$migration"; done
+    evaluation_pg < "$VERIFY_RELEASE_CORPUS"
+    "${compose[@]}" run --no-deps -T --rm -e DATABASE_URL=postgresql://credevia_local@db/policy_eval \
+        -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=3000' \
+        --entrypoint sh api -c 'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -c "$1"' \
+        sh "$(< apps/api/tests/release_cases.py)" < "$VERIFY_RELEASE_LABELS" | tee "$temp/provider-evaluation"
+    python3 scripts/policy-evaluation.py "$VERIFY_RELEASE_LABELS" "$temp/provider-evaluation" --release
 fi
 
 exit "$((qualification_status || ${browser_status:-0}))"
