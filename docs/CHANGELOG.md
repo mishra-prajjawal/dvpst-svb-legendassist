@@ -15,3 +15,4 @@
 - Added the four-institution ROR pilot, bounded Exa and OpenAI policy refresh, a one-question continuation, and an owner-gated release workflow.
 - Added the script-free Delhi migration certificate replay and stage-specific, source-linked guidance from dynamically discovered university pages.
 - Added a full-height chat for document intake, case confirmation, and follow-up checks with sources in the same workspace.
+- Added live-stage readiness checks for both sides of the IIT Bombay–Stanford application, a verified issuer starting page, and cited next-step replies with a research-again action.

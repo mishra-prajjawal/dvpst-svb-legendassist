@@ -42,7 +42,7 @@ fixtures and the [public university policy pilot](public-policy-pilot.md).
 ### One live policy case in the preview
 
 Add `--live-case --provider-reservation 0.03` to the authorized `preview`
-command for the Oxford to Twente final-enrolment journey. The launcher
+command for the IIT Bombay to Stanford graduate application. The launcher
 reads the two restricted provider keys from ignored `stage.env` or
 `.env.stage`. It injects them into the disposable VM command. The API
 container receives the keys at runtime. The uploaded source archive and
@@ -51,12 +51,19 @@ the frontend receive no keys.
 The gateway serves the frontend and API. PostgreSQL stays on the private
 Docker network. The case runs through the ordinary job API before handoff.
 The preview uses the 25-institution ROR fixture and the verified Stanford
-University identity. Exa and GPT-6 Luna can verify only the two reviewed
-university targets for this journey. The ledger stops further paid calls
-at handoff. The user can repeat the same decision with the verified evidence
-while the sandbox is open. The result and cost summary contain public URLs,
-operation names, and aggregate usage. Treat a conservative outcome with
-missing evidence as a failed proof of the expected university route.
+University identity. Exa searches the two approved university domains and
+retrieves source pages. GPT-6 Luna extracts exact passages for the case.
+The issuer target starts from the transcript request form listed by IIT
+Bombay’s Academic Office. The readiness check requires both institutions
+to appear in the plan. The result and cost summary contain public URLs,
+operation names, and aggregate usage. [Academic Office forms](https://acad.iitb.ac.in/academics/forms)
+
+The ledger enforces the same total provider reservation before and after
+handoff. The $0.03 option covers one cold two-institution check. Use
+`--provider-reservation 0.06` for up to two such checks within the approved
+testing allowance. The user can use **Research again** to create a new
+plan from the current checked sources. A repeat stage can reuse the
+cached excerpts. The preview without `--live-case` uses test evidence.
 
 ## Modal qualification
 

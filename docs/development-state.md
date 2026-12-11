@@ -592,3 +592,34 @@ estimated $0.12 at the full 30-minute VM limit. Actual compute usage
 requires dashboard reconciliation. The preview used synthetic test evidence
 and made no paid provider requests. Live program-level research and the
 volunteer usability pilot remain pending.
+
+## 2026-12-11 · Actual IIT Bombay–Stanford application in the chat preview
+
+The previous protected chat preview ran with providers disabled. Its
+IIT Bombay–Stanford application returned no official guidance, and broad
+follow-ups repeated generic help. Restricted Exa and OpenAI stage keys
+were enabled in the existing Modal VM within a $0.06 provider cap from the
+testing allowance. No new sandbox or public deployment was required.
+
+The first live job completed in 5.67 seconds. Both institutions reached
+Exa Search, Exa Contents, and GPT-6 Luna Fast. Stanford’s unofficial
+transcript policy was retrieved. The general IIT Bombay page yielded no
+usable procedure. Candidate `862de64` and migration 010 introduced an
+official starting page for issuer retrieval. The second live job reused
+Stanford’s public evidence and retrieved the IIT Bombay transcript form.
+It completed in 5.52 seconds with both paths and their exact citations.
+[Stanford transcripts](https://gradadmissions.stanford.edu/apply/transcripts) · [IIT Bombay transcript form](https://acad.iitb.ac.in/sites/default/files/transcript.pdf)
+
+Chromium against the same Modal URL verified the application plan, a
+repeat check, both broad follow-ups from the report, and a question about
+getting a transcript. A fresh PostgreSQL database in the VM passed the
+migrations, migration 010 replay, the five decision fixtures, OpenAPI
+comparison, six reviewed-policy cases, and the simulated discovery tests.
+The frontend rebuilt from the candidate. The repeat browser jobs reused
+the evidence with zero additional dispatches.
+
+The provider ledger contains three Search calls, three Contents calls,
+and three GPT-6 Luna Fast calls. Exa confirmed $0.015. OpenAI reported
+2,402 input tokens and 262 output tokens. Its $0.030 reservation remains
+held pending provider reconciliation. Live final-document coverage and a
+new full performance run were outside this verification.

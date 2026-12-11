@@ -36,7 +36,7 @@ reviewed rule was verified, and the checker returned `ASK_ADMISSIONS`
 with no citations. The spend switch stopped further calls after the case.
 [Modal run evidence](../docs/development-state.md#2026-12-11--modal-preview-with-live-sources-and-registry-correction)
 
-## DISC-002 · High · Open for metered provider verification
+## DISC-002 · High · Application stage verified in the protected Modal preview
 
 Selecting IIT Bombay and Stanford in either stage returned an empty fallback.
 The lookup registry contained both institutions, but the resolver only
@@ -45,3 +45,14 @@ Migration 009 and the source discovery test cover a path for trusted official
 hosts. It caches verbatim, stage-specific excerpts independently of reviewed
 acceptance decisions. Run `VERIFY_PROVIDER_CASES=1 make verify-backend` to
 exercise both paths with simulated provider responses.
+
+The test-evidence preview had providers disabled and returned the empty
+fallback for the actual pair. After enabling the stage credentials, the
+first live attempt produced Stanford’s transcript instructions. The generic
+IIT Bombay result produced an empty extraction. Migration 010 supports a
+verified starting page on the configured official host. A subsequent live
+job reused Stanford’s cached instructions and obtained IIT Bombay’s request
+procedure through Exa and GPT-6 Luna. The chat now returns a cited action
+for broad next-step questions, and **Research again** creates a new job
+instead of replaying a completed idempotency key. Real final-document
+coverage for this pair remains unverified.
