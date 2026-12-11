@@ -82,6 +82,8 @@ migrations=(apps/api/migrations/*.sql)
 if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
     for migration in "${migrations[@]}"; do pg < "$migration"; done
     pg < data/pilot-registry.sql
+    python3 scripts/corpus-pilot.py sql | pg
+    pg < data/preview-registry.sql
     pg < data/pilot-reviews.sql
     pg <<'SQL'
 DELETE FROM credevia.policy_targets t USING credevia.institutions i
