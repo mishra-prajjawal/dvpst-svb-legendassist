@@ -523,3 +523,38 @@ with the pinned pilot and Stanford’s verified ROR record. The same
 protected gateway lookup now returns Stanford University for `Stan`.
 Commit `f1ea25e` applies this seed to future live previews. No new provider
 calls were made for the registry change. [Stanford ROR record](https://ror.org/00f54p054)
+
+## 2026-12-11 · Red Tape Replay and live source discovery
+
+Candidate `988cbe5` was applied to the existing protected Modal preview.
+The Delhi replay exposes the fictional blocked step, the user’s preset
+choices, and item 5 of the official migration certificate instructions.
+The revised step shows all three document choices and confirms the
+final-year marks statement for this step. The replay uses static HTML and
+CSS in the existing frontend. The browser check exercised both variants
+at 320 px with JavaScript disabled. The volunteer pilot remains pending.
+[Replay and pilot details](red-tape-replay.md)
+
+Migration 009 adds the verified-host discovery path for cases without
+preapproved policy pages. An isolated PostgreSQL database in Modal passed
+all migrations, migration 009 replay, the five decision fixtures, OpenAPI
+comparison, six reviewed-policy cases, and the new source discovery check.
+The discovery check exercised both stages with simulated providers, four
+cached public excerpts, twelve simulated dispatch reservations, off-host
+result filtering, warm reuse, and no promoted policy rules. The frontend
+built from the candidate in Docker. Preview authentication, both stage
+requests with providers halted, and the offline Vercel deployment check
+also passed. No public release was performed.
+
+The protected preview still has the previous six metered reservations
+and no discovery snapshots. The spend switch remains halted. The real
+IIT Bombay–Stanford source discovery result needs a new provider run.
+The full Lighthouse release suite, app load envelope, and live provider
+qualification were outside this check.
+
+Lighthouse 13.7.0 against the protected replay scored 90 / 100 / 100 on
+the initial mobile runs and 100 / 100 / 100 on desktop. The 90 run had
+393 ms total blocking time. Three additional isolated mobile runs scored
+100 with no JavaScript requests and 0 ms total blocking time. All nine
+runs scored 100 in Best Practices and Accessibility. The initial outlier
+means the 99 minimum across runs remains unverified.
