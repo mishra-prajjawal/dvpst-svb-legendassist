@@ -502,3 +502,24 @@ and accepted the same otherwise passing set at 30.
 No second paid smoke, hosted publication, or participant pilot was run.
 The [release readiness checklist](release-readiness.md) tracks the owner
 setup, reconciliation, and validation that remain.
+
+## 2026-12-11 · Modal preview with live sources and registry correction
+
+`2cef676` built the frontend, API, and PostgreSQL in one protected Modal
+VM. The unauthenticated frontend returned 401 and the authenticated
+frontend returned 200. The launcher dispatched the browser opener.
+The VM expires after 15 idle minutes or 30 minutes total.
+
+The Oxford–Twente final-enrolment case ran through the ordinary job API
+with two Exa Search calls, two Exa Contents calls, and two GPT-6 Luna Fast
+calls. The ledger confirmed $0.010 for Exa, held $0.020 for OpenAI, and
+recorded 765 input and 57 output tokens. Neither reviewed rule was verified.
+The job returned `ASK_ADMISSIONS` without citations. The ledger halted
+further paid calls before handoff. This does not qualify the provider gate.
+
+The initial registry exposed only four institutions and `Stan` returned
+no results. The running disposable database was expanded to 26 identities
+with the pinned pilot and Stanford’s verified ROR record. The same
+protected gateway lookup now returns Stanford University for `Stan`.
+Commit `f1ea25e` applies this seed to future live previews. No new provider
+calls were made for the registry change. [Stanford ROR record](https://ror.org/00f54p054)

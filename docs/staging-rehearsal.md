@@ -48,9 +48,10 @@ reads the two restricted provider keys from ignored `stage.env` or
 container receives the keys at runtime. The uploaded source archive and
 the frontend receive no keys.
 
-The browser, PostgreSQL, and API share the protected sandbox gateway.
-The case runs through the gateway against the ordinary job API before the
-frontend is handed off. Exa and GPT-6 Luna can verify only the two reviewed
+The gateway serves the frontend and API. PostgreSQL stays on the private
+Docker network. The case runs through the ordinary job API before handoff.
+The preview uses the 25-institution ROR fixture and the verified Stanford
+University identity. Exa and GPT-6 Luna can verify only the two reviewed
 university targets for this journey. The ledger stops further paid calls
 at handoff. The user can repeat the same decision with the verified evidence
 while the sandbox is open. The result and cost summary contain public URLs,

@@ -29,3 +29,9 @@ requires exact quotations, typed rule agreement, and a complete verified
 set before publishing. The stage summary now records how many anchors
 verify per institution, role, and stage. This change needs a live rerun
 after reconciling the first attempt. The bulk corpus run remains gated.
+
+The separate 2026-12-11 Modal preview checked Oxford–Twente final enrolment.
+Both Exa operations and OpenAI completed for each institution. Neither
+reviewed rule was verified, and the checker returned `ASK_ADMISSIONS`
+with no citations. The spend switch stopped further calls after the case.
+[Modal run evidence](../docs/development-state.md#2026-12-11--modal-preview-with-live-sources-and-registry-correction)
