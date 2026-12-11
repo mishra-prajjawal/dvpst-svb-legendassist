@@ -15,12 +15,15 @@ export default function PickerBox({ id, options, query, value, select, inputChan
   }, []);
   return <Combobox.Root items={options} filter={null} value={value} defaultOpen
     inputValue={query} onValueChange={(item) => {
-      select(item);
       inputChanged(item?.display_name ?? "");
+      select(item);
     }}
     itemToStringLabel={(item) => item.display_name} isItemEqualToValue={(item, current) => item.id === current.id}
     onInputValueChange={(text, details) => {
-      if (details.reason === "input-change") inputChanged(text);
+      if (details.reason === "input-change") {
+        inputChanged(text);
+        if (value && text !== value.display_name) select(null);
+      }
     }}>
     <Combobox.Input ref={field} id={id} autoComplete="off" placeholder="Type at least two letters" maxLength={128} />
     <Combobox.Portal><Combobox.Positioner sideOffset={4}><Combobox.Popup className="popup">

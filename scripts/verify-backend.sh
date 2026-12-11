@@ -146,6 +146,10 @@ pilot_state=disabled
 if [[ ${VERIFY_PUBLIC_POLICY_PILOT:-} == 1 ]]; then
     pg < data/public-policy-pilot.sql
     pg < data/pilot-registry.sql
+    if [[ ${VERIFY_MODAL_PREVIEW:-} == 1 ]]; then
+        python3 scripts/corpus-pilot.py sql | pg
+        pg < data/preview-registry.sql
+    fi
     pilot_state=$(pg -Atc "SELECT CASE WHEN min(v.fetched_at) >= now() - interval '24 hours'
         AND max(v.fetched_at) <= now() THEN 'fresh' ELSE 'stale' END
         FROM credevia.policy_rules p JOIN credevia.source_versions v ON p.source_version_id=v.id

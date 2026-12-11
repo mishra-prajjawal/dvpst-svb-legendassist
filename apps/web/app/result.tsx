@@ -11,6 +11,7 @@ export function Result({ plan, headingLevel = 1 }: { plan: Plan; headingLevel?: 
       ? "Check the published document instructions" : "Confirm which document your program requires",
   }[plan.outcome];
   const action = safeLink(plan.primaryAction.url);
+  const sources = new Map(plan.evidence.map((source) => [source.id, source]));
   return <>
     <Heading>{title}</Heading>
     <p className="muted">{plan.context.sourceName} → {plan.context.destinationName}<br />
@@ -23,7 +24,11 @@ export function Result({ plan, headingLevel = 1 }: { plan: Plan; headingLevel?: 
     {action && <p><a className="button primary" href={action} rel="noreferrer">Open official instructions</a></p>}
     {plan.steps.length > 0 && <section><h2>Next steps</h2><ol>{plan.steps.map((step) =>
       <li key={step.id}><strong>{step.title}</strong>{step.detail.split("\n\n").map((passage, index) =>
-        <p key={index}>{passage}</p>)}</li>)}</ol></section>}
+        <p key={index}>{passage}</p>)}{step.evidenceIds.map((id) => {
+          const source = sources.get(id);
+          const url = safeLink(source?.url);
+          return url && <a key={id} href={url} rel="noreferrer">Official source for this step</a>;
+        })}</li>)}</ol></section>}
     {plan.evidence.length > 0 && <details><summary>Sources ({plan.evidence.length})</summary><ul>{plan.evidence.map((source) => {
       const url = safeLink(source.url);
       return <li key={source.id}>{url ? <a href={url} rel="noreferrer">{source.institution}</a> : source.institution}

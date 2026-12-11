@@ -14,3 +14,4 @@
 - Added a public-policy preview dataset for Oxford and Twente and a 15-minute request-idle shutdown for previews.
 - Added the four-institution ROR pilot, bounded Exa and OpenAI policy refresh, a one-question continuation, and an owner-gated release workflow.
 - Added the script-free Delhi migration certificate replay and stage-specific, source-linked guidance from dynamically discovered university pages.
+- Added a full-height chat for document intake, case confirmation, and follow-up checks with sources in the same workspace.

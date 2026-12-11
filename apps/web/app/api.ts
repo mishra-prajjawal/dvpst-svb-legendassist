@@ -3,7 +3,7 @@ import type { components } from "../../../contracts/client";
 
 const origin = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 const sandboxPreview = origin === "/api";
-const institutionSchema = v.object({ id: v.string(), display_name: v.string(), city: v.string(), country: v.string() });
+export const institutionSchema = v.object({ id: v.string(), display_name: v.string(), city: v.string(), country: v.string() });
 export const institutionsSchema = v.array(institutionSchema);
 export const loginSchema = v.object({ expires_at: v.string(), token: v.string() });
 export const sessionSchema = v.object({ expires_at: v.string() });

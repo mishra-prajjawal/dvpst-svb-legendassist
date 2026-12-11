@@ -63,27 +63,38 @@ test("example and privacy remain available without scripts or an API", async ({ 
   await context.close();
 });
 
-test("keyboard search, private plan, export and atomic revocation", async ({ page, browser }) => {
+test("chat intake, follow-up, private plan, export and revocation", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const destinations = new Set<string>();
-  page.on("request", (request) => destinations.add(new URL(request.url()).origin));
+  const leaked: string[] = [];
+  page.on("request", (request) => {
+    destinations.add(new URL(request.url()).origin);
+    if ((request.url() + request.postData()).includes("private-canary-31")) leaked.push(request.method());
+  });
   await page.goto("/");
   expect((await new AxeBuilder({ page }).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze()).violations).toEqual([]);
+  await page.getByRole("textbox", { name: "Describe your situation" }).fill(
+    "I studied at Synthetic Issuer and I am applying to Synthetic Destination. I completed all requirements. private-canary-31",
+  );
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText(/I studied at Synthetic Issuer/)).toBeVisible();
   for (const [label, text] of [["Degree-awarding institution", "Synthetic Issuer"], ["Destination institution", "Synthetic Destination"]]) {
     const field = page.getByRole("combobox", { name: label });
-    await field.fill(text);
+    await page.getByRole("button", { name: `Search for ${text}` }).click();
     await expect(page.getByRole("option", { name: new RegExp(text) })).toBeVisible();
     await field.press("ArrowDown");
     await field.press("Enter");
   }
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Academic status").selectOption("COMPLETION_CONFIRMED");
+  await expect(page.getByLabel("Academic status")).toHaveValue("COMPLETION_CONFIRMED");
+  await expect(page.getByLabel("Application stage")).toHaveValue("APPLICATION");
   await page.getByRole("button", { name: "Check document options" }).click();
   await page.getByLabel("Passphrase").fill(process.env.TEST_DEMO_PASSWORD!);
   await page.getByRole("button", { name: "Sign in and check" }).click();
   await expect(page.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
   await page.goto("/plan");
   await expect(page.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
+  await expect(page.getByText(/private-canary-31/)).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON" }).click();
   expect((await download).suggestedFilename()).toBe("credevia-plan.json");
@@ -96,19 +107,31 @@ test("keyboard search, private plan, export and atomic revocation", async ({ pag
   await recipient.goto(sharedUrl);
   await expect(recipient.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
   await expect(recipient.getByText("Academic status:", { exact: false })).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Ask a follow-up" }).fill("What if I only have semester marksheets?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText(/no verified acceptance rule for semester marksheets/)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Ask a follow-up" }).fill("What about after admission?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByLabel("Application stage")).toHaveValue("FINAL_DOCUMENTS");
+  await page.getByRole("button", { name: "Check document options" }).click();
+  await expect(page.getByRole("heading", { name: "Confirm which document your program requires" })).toBeVisible();
+  await expect(page.getByText(/Final documents · Checked/)).toBeVisible();
   await page.route(`${apiOrigin}/v1/jobs/*`, async (route) => {
     if (route.request().method() === "DELETE") await route.abort();
     else await route.continue();
   });
   await page.getByRole("button", { name: "Clear my plan" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Could not confirm deletion" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Request your completion letter/i }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirm which document your program requires" })).toBeVisible();
   await page.unroute(`${apiOrigin}/v1/jobs/*`);
   await page.getByRole("button", { name: "Clear my plan" }).click();
   await expect(page.getByRole("status")).toContainText("Your plan was cleared");
   await recipient.reload();
   await expect(recipient.getByRole("heading", { name: "This shared plan is unavailable" })).toBeVisible();
   expect([...destinations].filter((host) => ![webOrigin, new URL(apiOrigin).origin].includes(host))).toEqual([]);
+  expect(leaked).toEqual([]);
   await recipientContext.close();
 });
 
@@ -116,9 +139,11 @@ test("the entry screen fits mobile and desktop widths", async ({ page }) => {
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 860 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Find the right document" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What are you trying to get done?" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     expect(overflow, `layout at ${width}px`).toBe(false);
+    const field = await page.getByRole("textbox", { name: "Describe your situation" }).boundingBox();
+    expect(field && field.y + field.height <= 860, `composer at ${width}px`).toBe(true);
     if (width === 390) {
       await page.waitForLoadState("networkidle");
       const bytes = await page.evaluate(() => performance.getEntriesByType("resource")
@@ -133,6 +158,7 @@ test("the entry screen fits mobile and desktop widths", async ({ page }) => {
 test("public-policy clarification carries both official sources into the plan", async ({ page }) => {
   test.skip(process.env.TEST_PROVIDER_CASES !== "1", "Requires the verified pilot database");
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose institutions" }).click();
   for (const [label, text, name] of [
     ["Degree-awarding institution", "Oxford University", "University of Oxford"],
     ["Destination institution", "ETH Zürich", "ETH Zurich"],
@@ -144,6 +170,7 @@ test("public-policy clarification carries both official sources into the plan", 
     await field.press("Enter");
   }
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Application stage").selectOption("APPLICATION");
   await page.getByLabel("Academic status").selectOption("COMPLETION_CONFIRMED");
   await page.getByRole("button", { name: "Check document options" }).click();
   await page.getByLabel("Passphrase").fill(process.env.TEST_DEMO_PASSWORD!);
