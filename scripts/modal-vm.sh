@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ ${1:-} == preview ]]; then
-    export VERIFY_MODAL_PREVIEW=1 VERIFY_PREVIEW=1 VERIFY_WEB_API_BASE=/api VERIFY_PUBLIC_POLICY_PILOT=1
+    export VERIFY_MODAL_PREVIEW=1 VERIFY_PREVIEW=1 VERIFY_WEB_API_BASE=/api
+    if [[ ${VERIFY_LIVE_PREVIEW:-} != 1 ]]; then export VERIFY_PUBLIC_POLICY_PILOT=1; fi
     make verify-web
     exit
 fi

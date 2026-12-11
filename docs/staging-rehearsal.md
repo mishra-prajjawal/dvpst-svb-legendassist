@@ -39,6 +39,24 @@ and forwards the application bearer separately. Hosted builds continue to
 use the direct API origin. The preview includes the synthetic regression
 fixtures and the [public university policy pilot](public-policy-pilot.md).
 
+### One live policy case in the preview
+
+Add `--live-case --provider-reservation 0.03` to the authorized `preview`
+command for the Oxford to Twente final-enrolment journey. The launcher
+reads the two restricted provider keys from ignored `stage.env` or
+`.env.stage`. It injects them into the disposable VM command. The API
+container receives the keys at runtime. The uploaded source archive and
+the frontend receive no keys.
+
+The browser, PostgreSQL, and API share the protected sandbox gateway.
+The case runs through the gateway against the ordinary job API before the
+frontend is handed off. Exa and GPT-6 Luna can verify only the two reviewed
+university targets for this journey. The ledger stops further paid calls
+at handoff. The user can repeat the same decision with the verified evidence
+while the sandbox is open. The result and cost summary contain public URLs,
+operation names, and aggregate usage. Treat a conservative outcome with
+missing evidence as a failed proof of the expected university route.
+
 ## Modal qualification
 
 After the preview check, reserve a separate $1 ledger entry and run the

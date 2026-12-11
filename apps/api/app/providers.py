@@ -22,7 +22,7 @@ PRICE_VERSION = "2026-12-08"
 SEARCH_MAX = 4_000
 CONTENTS_MAX = 1_000
 MODEL_MAX = 10_000  # Covers the bounded input/output at the Fast regional rate.
-MAX_PAGE_CHARS = 8_000
+MAX_PAGE_CHARS = 20_000
 MAX_RESPONSE = 131_072
 
 

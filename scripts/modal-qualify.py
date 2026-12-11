@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import os
 from pathlib import Path
+import re
 import secrets
 import shlex
 import subprocess
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 1800
 RESOURCES = {"preview": (1, 4096), "qualify": (3, 12288)}
 PREVIEW_DONE = "/tmp/credevia-preview-ended"
+LIVE_CASE_REPORT = "/tmp/credevia-live-case.jsonl"
 ARCHIVE_PATHS = ["Dockerfile.modal", "Dockerfile.verify", ".dockerignore", "Makefile", "compose.yaml",
                  "compose.backend.yaml", "compose.web.yaml", "apps", "contracts", "data", "scripts"]
 
@@ -104,6 +106,25 @@ def create_archive(commit, directory):
     return dockerfile, archive
 
 
+def stage_keys():
+    names = {"EXA_API_KEY", "OPENAI_API_KEY"}
+    path = next((ROOT / name for name in ("stage.env", ".env.stage") if (ROOT / name).is_file()), None)
+    if path is None:
+        raise RuntimeError("Supply the restricted stage provider keys in an ignored stage file")
+    values = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name, separator, raw = line.partition("=")
+        if not separator or name not in names:
+            continue
+        value = re.split(r"\s+#", raw, maxsplit=1)[0].strip()
+        if name in values or not value or not value.isascii() or any(c.isspace() for c in value):
+            raise RuntimeError(f"Invalid or duplicate stage setting {name}")
+        values[name] = value
+    if values.keys() != names:
+        raise RuntimeError("Both restricted stage provider keys are required")
+    return values
+
+
 def launch(args):
     os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", "2025.06")
     import modal
@@ -116,6 +137,7 @@ def launch(args):
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
     ).strip() != commit:
         raise RuntimeError("Check out the candidate before running its browser smoke")
+    provider_env = stage_keys() if args.live_case else {}
 
     cores, mib = RESOURCES[args.mode]
     with tempfile.TemporaryDirectory() as directory:
@@ -150,6 +172,8 @@ def launch(args):
                 access = credentials(sandbox)
                 env.update(VERIFY_WEB_ORIGIN=access.url.rstrip("/"), VERIFY_PREVIEW_PASSWORD=secrets.token_hex(24))
                 password = env["VERIFY_PREVIEW_PASSWORD"]
+                if args.live_case:
+                    env.update(provider_env, VERIFY_LIVE_PREVIEW="1")
             command = ("mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
                        f"cd /candidate; bash scripts/modal-vm.sh {args.mode}")
             if args.mode == "preview":
@@ -163,7 +187,8 @@ def launch(args):
                 return process.wait()
 
             authorization = {"Cookie": "_modal_connect_token=" + access.token}
-            endpoint = access.url.rstrip("/") + "/api/v1/institutions?q=Synthetic"
+            query = "Oxford" if args.live_case else "Synthetic"
+            endpoint = access.url.rstrip("/") + "/api/v1/institutions?q=" + query
             ready_by = time.monotonic() + 480
             while time.monotonic() < ready_by:
                 if probe(endpoint, authorization) == 200:
@@ -173,7 +198,21 @@ def launch(args):
                 time.sleep(3)
             else:
                 raise RuntimeError("Preview stack readiness timed out")
-            browser_smoke(access, password)
+            if args.live_case:
+                web = access.url.rstrip("/")
+                if probe(web) not in (401, 403, 404) or probe(web, authorization) != 200:
+                    raise RuntimeError("Live preview protection or frontend check failed")
+                report = sandbox.exec("sh", "-ec", 'for i in $(seq 1 65); do '
+                                      'if [ -s "$1" ]; then exec cat "$1"; fi; sleep 1; done; exit 1',
+                                      "sh", LIVE_CASE_REPORT, timeout=70)
+                summary = report.stdout.read()
+                if report.wait() != 0 or not summary.strip():
+                    raise RuntimeError("The live enrolment case did not report a result")
+                print(summary.strip(), flush=True)
+                print(f"Protected frontend URL: {web}", flush=True)
+                write_private_link(access)
+            else:
+                browser_smoke(access, password)
             fd, path = tempfile.mkstemp(prefix="credevia-demo-")
             with os.fdopen(fd, "w") as secret_file:
                 secret_file.write(password + "\n")
@@ -183,7 +222,8 @@ def launch(args):
                 print("Modal preview dispatched to browser.", flush=True)
             except RuntimeError as exc:
                 print(str(exc), flush=True)
-                write_private_link(access)
+                if not args.live_case:
+                    write_private_link(access)
             handed_off = True
             return 0
         finally:
@@ -199,7 +239,14 @@ def main():
     parser.add_argument("--run-id")
     parser.add_argument("--approved-reservation", type=Decimal)
     parser.add_argument("--remaining-testing-budget", type=Decimal)
+    parser.add_argument("--live-case", action="store_true", help="Run one metered real enrolment case in the preview")
+    parser.add_argument("--provider-reservation", type=Decimal)
     args = parser.parse_args()
+    if args.live_case:
+        if args.mode != "preview" or args.provider_reservation != Decimal("0.03"):
+            parser.error("A live preview uses a separate $0.03 provider reservation")
+    elif args.provider_reservation is not None:
+        parser.error("Provider reservations are only used by --live-case")
     if args.mode in {"open", "stop"}:
         if not args.sandbox_id:
             parser.error("Supply --sandbox-id")
@@ -227,6 +274,7 @@ def main():
         or args.approved_reservation != Decimal("1")
         or args.remaining_testing_budget is None or not args.remaining_testing_budget.is_finite()
         or not Decimal("1") <= args.remaining_testing_budget <= Decimal("12")
+        or args.live_case and args.remaining_testing_budget < Decimal("1.03")
     ):
         parser.error("Supply the approved $1 ledger reservation, available allowance, and alphanumeric run ID.")
     return launch(args)

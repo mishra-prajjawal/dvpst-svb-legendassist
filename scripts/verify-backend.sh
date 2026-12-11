@@ -2,6 +2,13 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 umask 077
+if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
+    [[ ${VERIFY_WEB:-} == 1 && ${VERIFY_PREVIEW:-} == 1 && ${VERIFY_MODAL_PREVIEW:-} == 1 &&
+       ${VERIFY_STAGE_PROVIDERS:-} != 1 && ${VERIFY_PUBLIC_POLICY_PILOT:-} != 1 ]] || {
+        echo 'Live preview requires an isolated Modal web preview.' >&2
+        exit 2
+    }
+fi
 if [[ -n ${VERIFY_RELEASE_LABELS:-} || -n ${VERIFY_RELEASE_CORPUS:-} ]]; then
     [[ -f ${VERIFY_RELEASE_LABELS:-} && -f ${VERIFY_RELEASE_CORPUS:-} ]] || {
         echo 'Supply both the held-out labels and the reviewed corpus SQL for release evaluation.' >&2
@@ -47,6 +54,7 @@ compose=(docker compose --env-file /dev/null -f compose.yaml -f compose.backend.
 if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
     compose+=(-f compose.web.yaml)
 fi
+if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then compose+=(-f scripts/compose-live-preview.yaml); fi
 if [[ -n ${VERIFY_DB_DISK:-} ]]; then
     compose+=(-f scripts/compose-quota.yaml)
 fi
@@ -70,25 +78,36 @@ trap "exit 143" TERM
 if [[ ${VERIFY_WEB:-} == 1 ]]; then "${compose[@]}" build web; fi
 "${compose[@]}" up -d --wait --wait-timeout 120 db
 pg() { "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d credevia "$@"; }
-# Cover an existing Leg 1 database and a fresh database through the same migration sequence.
-pg < apps/api/migrations/001_foundation.sql
-pg < apps/api/tests/leg1-data.sql
-pg < apps/api/migrations/002_resolution.sql
-pg < apps/api/migrations/002_resolution.sql
-pg < apps/api/tests/upgrade.sql
-pg < apps/api/migrations/003_journey.sql
-pg < apps/api/migrations/003_journey.sql
 migrations=(apps/api/migrations/*.sql)
-for migration in "${migrations[@]:3}"; do
-    pg < "$migration"
-    pg < "$migration"
-done
-"${compose[@]}" exec -T db createdb -U postgres fresh
-for migration in "${migrations[@]}"; do
-    "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d fresh < "$migration"
-done
-if [[ ${VERIFY_STAGING_SQL:-} == 1 ]]; then
+if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
+    for migration in "${migrations[@]}"; do pg < "$migration"; done
+    pg < data/pilot-registry.sql
+    pg < data/pilot-reviews.sql
     pg <<'SQL'
+DELETE FROM credevia.policy_targets t USING credevia.institutions i
+WHERE i.id=t.institution_id AND NOT (t.stage='FINAL_DOCUMENTS' AND (
+    (t.role='issuer' AND i.ror_id='https://ror.org/052gg0110') OR
+    (t.role='recipient' AND i.ror_id='https://ror.org/006hf6230')));
+SQL
+else
+    # Cover an existing Leg 1 database and a fresh database through the same migration sequence.
+    pg < apps/api/migrations/001_foundation.sql
+    pg < apps/api/tests/leg1-data.sql
+    pg < apps/api/migrations/002_resolution.sql
+    pg < apps/api/migrations/002_resolution.sql
+    pg < apps/api/tests/upgrade.sql
+    pg < apps/api/migrations/003_journey.sql
+    pg < apps/api/migrations/003_journey.sql
+    for migration in "${migrations[@]:3}"; do
+        pg < "$migration"
+        pg < "$migration"
+    done
+    "${compose[@]}" exec -T db createdb -U postgres fresh
+    for migration in "${migrations[@]}"; do
+        "${compose[@]}" exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d fresh < "$migration"
+    done
+    if [[ ${VERIFY_STAGING_SQL:-} == 1 ]]; then
+        pg <<'SQL'
 CREATE ROLE credevia_staging_migrator LOGIN;
 CREATE ROLE credevia_staging_api LOGIN;
 GRANT credevia_api TO credevia_staging_api;
@@ -96,16 +115,17 @@ GRANT credevia_migrate TO credevia_staging_migrator;
 GRANT credevia_read TO credevia_staging_migrator WITH ADMIN OPTION;
 CREATE DATABASE credevia_staging OWNER credevia_staging_migrator;
 SQL
-    stage_pg() {
-        "${compose[@]}" exec -T db env 'PGOPTIONS=-c role=credevia_staging_migrator' \
-            psql -Xq -v ON_ERROR_STOP=1 -U postgres -d credevia_staging "$@"
-    }
-    for run in 1 2; do
-        for migration in apps/api/migrations/*.sql; do stage_pg < "$migration"; done
-        stage_pg < scripts/staging-fixtures.sql
-    done
-    [[ $(stage_pg -Atc 'SELECT count(*) FROM credevia.policy_rules') == 2 ]]
-    printf '%s\n' 'Restricted staging database migration and seed replay passed'
+        stage_pg() {
+            "${compose[@]}" exec -T db env 'PGOPTIONS=-c role=credevia_staging_migrator' \
+                psql -Xq -v ON_ERROR_STOP=1 -U postgres -d credevia_staging "$@"
+        }
+        for run in 1 2; do
+            for migration in apps/api/migrations/*.sql; do stage_pg < "$migration"; done
+            stage_pg < scripts/staging-fixtures.sql
+        done
+        [[ $(stage_pg -Atc 'SELECT count(*) FROM credevia.policy_rules') == 2 ]]
+        printf '%s\n' 'Restricted staging database migration and seed replay passed'
+    fi
 fi
 pg -v "local_pass=$(< "$VERIFY_API_FILE")" <<'SQL'
 CREATE ROLE credevia_local LOGIN PASSWORD :'local_pass';
@@ -119,7 +139,7 @@ VERIFY_DEMO_HASH=$(printf '%s' "$password" | "${compose[@]}" run --no-deps -T --
     'from app.main import HASHER; import sys; print(HASHER.hash(sys.stdin.read()))')
 export VERIFY_DEMO_HASH
 "${compose[@]}" up -d --wait --wait-timeout 120 api
-pg < apps/api/tests/seed.sql
+if [[ ${VERIFY_LIVE_PREVIEW:-} != 1 ]]; then pg < apps/api/tests/seed.sql; fi
 pilot_state=disabled
 if [[ ${VERIFY_PUBLIC_POLICY_PILOT:-} == 1 ]]; then
     pg < data/public-policy-pilot.sql
@@ -140,18 +160,20 @@ if [[ -n ${UPDATE_OPENAPI:-} ]]; then
     "${compose[@]}" exec -T api python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi(), indent=2, sort_keys=True))' > contracts/openapi.json
 fi
 "${compose[@]}" exec -T api python -c 'import json, sys; from app.main import create_app; assert create_app().openapi() == json.load(sys.stdin)' < contracts/openapi.json
-"${compose[@]}" exec -T api sh -c 'cat > /tmp/decisions.json' < data/fixtures/decisions.json
-"${compose[@]}" exec -T api python - < apps/api/tests/domain_test.py
-"${compose[@]}" exec -T api python - < apps/api/tests/reporting_test.py
-"${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=${VERIFY_WEB_ORIGIN:-http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)}" \
-    "TEST_PUBLIC_POLICY_PILOT=$pilot_state" python - < apps/api/tests/http_test.py
-if [[ ${VERIFY_API_TIMING:-} == 1 ]]; then
-    test_origin=http://localhost:3000
-    if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
-        test_origin=http://localhost:13000
+if [[ ${VERIFY_LIVE_PREVIEW:-} != 1 ]]; then
+    "${compose[@]}" exec -T api sh -c 'cat > /tmp/decisions.json' < data/fixtures/decisions.json
+    "${compose[@]}" exec -T api python - < apps/api/tests/domain_test.py
+    "${compose[@]}" exec -T api python - < apps/api/tests/reporting_test.py
+    "${compose[@]}" exec -T api env "TEST_PASSWORD=$password" "TEST_ORIGIN=${VERIFY_WEB_ORIGIN:-http://localhost:$([[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]] && echo 13000 || echo 3000)}" \
+        "TEST_PUBLIC_POLICY_PILOT=$pilot_state" python - < apps/api/tests/http_test.py
+    if [[ ${VERIFY_API_TIMING:-} == 1 ]]; then
+        test_origin=http://localhost:3000
+        if [[ ${VERIFY_WEB:-} == 1 || ${VERIFY_QUALIFY:-} == 1 ]]; then
+            test_origin=http://localhost:13000
+        fi
+        "${compose[@]}" exec -T api env TEST_PASSWORD="$password" TEST_ORIGIN="$test_origin" \
+            python - < apps/api/tests/timing_test.py
     fi
-    "${compose[@]}" exec -T api env TEST_PASSWORD="$password" TEST_ORIGIN="$test_origin" \
-        python - < apps/api/tests/timing_test.py
 fi
 if [[ ${VERIFY_WEB:-} == 1 ]]; then
     "${compose[@]}" up -d --wait --wait-timeout 120 web
@@ -167,7 +189,19 @@ if [[ ${VERIFY_WEB:-} == 1 ]]; then
         (cd "$temp/gateway" && exec nginx -p "$PWD/" -c nginx.conf -g 'daemon off;') &
         gateway_pid=$!
         curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/example >/dev/null
-        curl -fsS 'http://localhost:8080/api/v1/institutions?q=Synthetic' | grep 'Synthetic Issuer' >/dev/null
+        if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
+            python3 scripts/live-preview-case.py > "$temp/provider-evaluation"
+            pg -Atc "SELECT json_build_object('provider_reservations',json_agg(summary)) FROM (
+                SELECT request_kind,count(*) AS calls,sum(confirmed_microusd) AS confirmed_microusd,
+                    sum(reserved_microusd) FILTER (WHERE confirmed_microusd IS NULL) AS held_microusd,
+                    sum(input_tokens) AS input_tokens,sum(output_tokens) AS output_tokens,service_tier
+                FROM credevia.provider_reservations WHERE request_kind IS NOT NULL GROUP BY request_kind,service_tier
+            ) summary" >> "$temp/provider-evaluation"
+            pg -c 'UPDATE credevia.provider_budget SET halted=true'
+            mv -- "$temp/provider-evaluation" /tmp/credevia-live-case.jsonl
+        else
+            curl -fsS 'http://localhost:8080/api/v1/institutions?q=Synthetic' | grep 'Synthetic Issuer' >/dev/null
+        fi
         printf '%s\n' 'Preview ready on port 8080'
         python3 scripts/preview-idle.py "$temp/gateway/preview-activity.sock" 900
         printf '%s\n' 'Preview idle for 15 minutes'

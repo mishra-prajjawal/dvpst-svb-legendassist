@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      PROVIDER_LIVE_ENABLED: "1"
+      EXA_API_KEY: ${EXA_API_KEY:?Missing restricted stage Exa key}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Missing restricted stage OpenAI key}
+      OPENAI_MODEL: gpt-6-luna
+      OPENAI_STAGE_RPM: "2"
+      OPENAI_STAGE_TPM: "24000"
+      PROVIDER_PRICE_VERSION: "2026-12-08"
+      PROVIDER_SPEND_LIMIT_MICROUSD: "30000"
