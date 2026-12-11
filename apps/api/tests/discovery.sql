@@ -9,3 +9,5 @@ FROM (VALUES ('Discovery Issuer','issuer','https://issuer.example/'),
              ('Discovery Recipient','recipient','https://recipient.example/')) t(name,role,host)
 JOIN institutions i ON i.display_name=t.name
 CROSS JOIN (VALUES ('APPLICATION'),('FINAL_DOCUMENTS')) s(stage);
+UPDATE policy_targets SET preferred_url='https://issuer.example/application'
+WHERE institution_id='00000000-0000-0000-0009-000000000901' AND stage='APPLICATION';

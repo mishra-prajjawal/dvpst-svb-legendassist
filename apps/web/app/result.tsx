@@ -7,8 +7,9 @@ export function Result({ plan, headingLevel = 1 }: { plan: Plan; headingLevel?: 
     ROUTE_AVAILABLE: `Request your ${plan.document?.officialName ?? "document"}`,
     ROUTE_WITH_REQUIREMENTS: "Check the requirements for your document",
     WAIT_FOR_AWARD: "Wait for formal proof of your degree award",
-    ASK_ADMISSIONS: plan.primaryAction.kind === "OPEN_REQUIREMENTS"
-      ? "Check the published document instructions" : "Confirm which document your program requires",
+    ASK_ADMISSIONS: plan.steps.some((step) => step.id === "discovered-recipient")
+      ? (plan.context.stage === "APPLICATION" ? "What to submit with your application" : "How to submit your final records")
+      : plan.primaryAction.kind === "OPEN_REQUIREMENTS" ? "How to request your records" : "Confirm which document your program requires",
   }[plan.outcome];
   const action = safeLink(plan.primaryAction.url);
   const sources = new Map(plan.evidence.map((source) => [source.id, source]));

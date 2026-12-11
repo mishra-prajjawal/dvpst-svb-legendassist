@@ -38,6 +38,7 @@ class Target:
     canonical_url: str
     language: str
     discover_by_host: bool = False
+    preferred_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +141,9 @@ class Providers:
         official_host = urlsplit(canonical).hostname
         if target.discover_by_host and urlsplit(canonical).path != "/":
             return None
+        preferred = canonical_url(target.preferred_url) if target.preferred_url else None
+        if preferred and (urlsplit(preferred).hostname != official_host or urlsplit(preferred).path == "/"):
+            preferred = None
         if target.role == "issuer":
             query = f"{target.name} registrar degree certificate confirmation letter after course completion"
             if target.discover_by_host:
@@ -163,8 +167,8 @@ class Providers:
         urls = [url for row in matches[:5] if isinstance(row, dict) and isinstance(row.get("url"), str)
                 and (url := canonical_url(row["url"]))]
         if target.discover_by_host:
-            selected = next((url for url in urls if urlsplit(url).hostname == official_host
-                             and urlsplit(url).path != "/"), None)
+            selected = preferred or next((url for url in urls if urlsplit(url).hostname == official_host
+                                           and urlsplit(url).path != "/"), None)
         else:
             selected = target.canonical_url if canonical in urls else None
         if selected is None:
@@ -213,7 +217,8 @@ class Providers:
                 "Omit an anchor if the nearby text contradicts it or leaves its meaning unclear. "
                 "For source discovery without anchors, quote the actual document, stage, submission "
                 "instructions and applicable program or credential limits. Use requirement for an "
-                "instruction about transcripts or delivery. If you cannot quote a stage-relevant "
+                "instruction about transcripts or delivery. For the issuer, prioritize the request procedure "
+                "and responsible office. Omit named staff contacts and fees in source discovery. If you cannot quote a stage-relevant "
                 "instruction in context, return an empty list."
             ),
             "input": json.dumps({"role": target.role, "stage": target.stage.value,

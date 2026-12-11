@@ -88,6 +88,7 @@ body:has(.case-chat) > main { width: 100%; padding: 0; min-height: 0; }
 .chat-turn-you .chat-author { text-align: right; }
 .chat-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .chat-turn-you .chat-text { padding: .65rem .9rem; background: #dcefe7; border: 1px solid #cfe5dc; border-radius: 1rem 1rem .3rem 1rem; }
+.chat-source { display: inline-flex; min-height: 2.75rem; align-items: center; margin-right: 1rem; font-size: .9rem; }
 .chat-reply { max-width: 100%; }
 .chat-reply h1 { margin-bottom: .55rem; font-size: clamp(1.5rem, 2.8vw, 2.1rem); }
 .chat-reply > .stack { margin-top: .8rem; }

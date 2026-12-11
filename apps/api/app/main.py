@@ -290,7 +290,7 @@ def create_app(config: Settings | None = None, *, provider_transport: httpx.Asyn
     async def ready(request: Request, response: Response):
         async with request.app.state.pool.connection() as conn:
             cursor = await conn.execute("""
-                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=9)
+                SELECT EXISTS (SELECT FROM credevia.schema_versions WHERE version=10)
                     AND current_setting('transaction_read_only')='off' AS ready
             """)
             if not (await cursor.fetchone())["ready"]:

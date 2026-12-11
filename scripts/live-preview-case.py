@@ -1,4 +1,4 @@
-"""Exercise one real enrolment decision through the protected preview gateway."""
+"""Verify both sides of a real application through the protected preview gateway."""
 import json
 import os
 import time
@@ -24,14 +24,15 @@ def main():
     token = call("/auth/login", body={"username": "testuser", "password": os.environ["VERIFY_PREVIEW_PASSWORD"]})["token"]
     try:
         institutions = []
-        for name in ("University of Oxford", "University of Twente"):
+        names = ("Indian Institute of Technology Bombay", "Stanford University")
+        for name in names:
             record, = call("/institutions?" + urlencode({"q": name}))
             if record["display_name"] != name:
                 raise RuntimeError("Registry did not return the expected institution")
             institutions.append(record["id"])
         job = call("/jobs", token=token, key=str(uuid4()), body={
             "source_institution_id": institutions[0], "destination_institution_id": institutions[1],
-            "stage": "FINAL_DOCUMENTS", "academic_status": "COMPLETION_CONFIRMED",
+            "stage": "APPLICATION", "academic_status": "STUDYING",
         })
         for _ in range(50):
             result = call("/jobs/" + job["job_id"], token=token)
@@ -42,9 +43,13 @@ def main():
                     "state": result["state"], "outcome": plan.get("outcome"), "action": action.get("kind"),
                     "sources": sorted({source["url"] for source in plan.get("evidence", [])}),
                 }), flush=True)
+                if result["state"] != "COMPLETED" or not set(names).issubset(
+                    source["institution"] for source in plan.get("evidence", [])
+                ):
+                    raise RuntimeError("Live application check did not return guidance from both institutions")
                 return
             time.sleep(1)
-        raise RuntimeError("Live enrolment job did not finish within the preview check")
+        raise RuntimeError("Live application job did not finish within the preview check")
     finally:
         call("/auth/logout", token=token, body={})
 

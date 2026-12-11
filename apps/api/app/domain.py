@@ -220,11 +220,13 @@ def with_discovered_sources(plan: Plan, sources: list[tuple[str, Evidence]]) -> 
     if plan.outcome != Outcome.ASK or plan.clarification or not sources:
         return plan
     recipient = next((evidence for role, evidence in sources if role == "recipient"), None)
+    scope = ("Check which published instructions apply to your program before submitting your records."
+             if recipient else "These instructions cover requesting a record. The receiving institution’s requirements still need verification.")
     return plan.model_copy(update={
-        "scopeSummary": "These passages are from university websites. Check the full instructions for your program.",
+        "scopeSummary": scope,
         "primaryAction": Action(kind="OPEN_REQUIREMENTS", url=(recipient or sources[0][1]).url),
-        "steps": [Step(id=f"discovered-{role}", title=("Check the destination’s instructions" if role == "recipient"
-                                                        else "Check the issuer’s document instructions"),
+        "steps": [Step(id=f"discovered-{role}", title=(f"What {evidence.institution} asks you to submit" if role == "recipient"
+                                                        else f"How to request records from {evidence.institution}"),
                        detail=evidence.passage, evidenceIds=[evidence.id]) for role, evidence in sources],
         "evidence": [*(evidence for _, evidence in sources), *plan.evidence],
     })

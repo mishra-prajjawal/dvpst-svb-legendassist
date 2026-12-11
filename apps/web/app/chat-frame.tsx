@@ -2,13 +2,14 @@
 
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { useRef, useState, type ReactNode } from "react";
+import { safeLink } from "./api";
 
 export const prompts = [
   ["Applying before graduation", "I’m in my final year at IIT Bombay and applying to Stanford. My degree certificate won’t be ready in time."],
   ["Waiting for results", "I’ve finished my final exams, but my results are still pending. What can I submit for my application?"],
 ] as const;
 
-export type Turn = { id: number; role: "you" | "assistant"; text: string };
+export type Turn = { id: number; role: "you" | "assistant"; text: string; sources?: { name: string; url: string }[] };
 
 export function ChatFrame({ open, busy, hasSavedPlan, turns, onSend, onGuided, notice, error, children }: {
   open: boolean;
@@ -71,6 +72,10 @@ export function ChatFrame({ open, busy, hasSavedPlan, turns, onSend, onGuided, n
                 scrollAnchor={turn.role === "you"} className={turn.role === "you" ? "chat-turn chat-turn-you" : "chat-turn"}>
                 <span className="chat-author">{turn.role === "you" ? "You" : "Credevia"}</span>
                 <p className="chat-text">{turn.text}</p>
+                {turn.sources?.map((source) => {
+                  const url = safeLink(source.url);
+                  return url && <a className="chat-source" key={url} href={url} rel="noreferrer">{source.name}</a>;
+                })}
               </MessageScroller.Item>)}
               {open && <MessageScroller.Item messageId="current" className="chat-turn chat-current">
                 <span className="chat-author">Credevia</span>

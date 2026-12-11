@@ -38,7 +38,7 @@ class PolicyRefresh:
 
     async def refresh(self, job: UUID, fence: int, request: JobInput, rows: list) -> bool:
         targets = await self.query("""
-            SELECT t.institution_id,t.role,t.canonical_url,t.language,i.display_name,t.discover_by_host,
+            SELECT t.institution_id,t.role,t.canonical_url,t.language,i.display_name,t.discover_by_host,t.preferred_url,
                    CASE WHEN left(s.canonical_url,length(t.canonical_url))=t.canonical_url THEN d.checked_at END
                      AS discovery_checked_at
             FROM credevia.policy_targets t JOIN credevia.institutions i ON i.id=t.institution_id
@@ -82,7 +82,7 @@ class PolicyRefresh:
 
     async def refresh_target(self, job: UUID, fence: int, request: JobInput, row) -> None:
         target = Target(row["display_name"], row["role"], request.stage, row["canonical_url"], row["language"],
-                        row["discover_by_host"])
+                        discover_by_host=row["discover_by_host"], preferred_url=row["preferred_url"])
         claim = uuid4()
         identity = row["institution_id"]
         if not (await self.query("SELECT credevia.claim_policy_refresh(%s,%s,%s,%s,%s,%s) AS ok",

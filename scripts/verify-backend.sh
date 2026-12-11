@@ -87,9 +87,7 @@ if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
     pg < data/pilot-reviews.sql
     pg <<'SQL'
 DELETE FROM credevia.policy_targets t USING credevia.institutions i
-WHERE i.id=t.institution_id AND NOT t.discover_by_host AND NOT (t.stage='FINAL_DOCUMENTS' AND (
-    (t.role='issuer' AND i.ror_id='https://ror.org/052gg0110') OR
-    (t.role='recipient' AND i.ror_id='https://ror.org/006hf6230')));
+WHERE i.id=t.institution_id AND NOT t.discover_by_host;
 SQL
 else
     # Cover an existing Leg 1 database and a fresh database through the same migration sequence.
@@ -195,7 +193,7 @@ if [[ ${VERIFY_WEB:-} == 1 ]]; then
         (cd "$temp/gateway" && exec nginx -p "$PWD/" -c nginx.conf -g 'daemon off;') &
         gateway_pid=$!
         curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/example >/dev/null
-        if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
+    if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
             python3 scripts/live-preview-case.py > "$temp/provider-evaluation"
             pg -Atc "SELECT json_build_object('provider_reservations',json_agg(summary)) FROM (
                 SELECT request_kind,count(*) AS calls,sum(confirmed_microusd) AS confirmed_microusd,
@@ -203,7 +201,6 @@ if [[ ${VERIFY_WEB:-} == 1 ]]; then
                     sum(input_tokens) AS input_tokens,sum(output_tokens) AS output_tokens,service_tier
                 FROM credevia.provider_reservations WHERE request_kind IS NOT NULL GROUP BY request_kind,service_tier
             ) summary" >> "$temp/provider-evaluation"
-            pg -c 'UPDATE credevia.provider_budget SET halted=true'
             mv -- "$temp/provider-evaluation" /tmp/credevia-live-case.jsonl
         else
             curl -fsS 'http://localhost:8080/api/v1/institutions?q=Synthetic' | grep 'Synthetic Issuer' >/dev/null

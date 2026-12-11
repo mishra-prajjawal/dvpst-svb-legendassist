@@ -108,6 +108,13 @@ test("chat intake, follow-up, private plan, export and revocation", async ({ pag
   await expect(recipient.getByRole("heading", { name: /Request your completion letter/i })).toBeVisible();
   await expect(recipient.getByText("Academic status:", { exact: false })).toHaveCount(0);
 
+  await page.getByRole("textbox", { name: "Ask a follow-up" }).fill("What do I do?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const reply = page.locator(".chat-turn").filter({ hasText: "Open the issuer’s instructions" }).filter({
+    has: page.getByRole("link", { name: "Synthetic Issuer", exact: true }),
+  });
+  await expect(reply).toContainText("The registrar issues a completion letter.");
+
   await page.getByRole("textbox", { name: "Ask a follow-up" }).fill("What if I only have semester marksheets?");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText(/no verified acceptance rule for semester marksheets/)).toBeVisible();

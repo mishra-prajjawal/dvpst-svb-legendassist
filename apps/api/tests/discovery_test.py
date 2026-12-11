@@ -32,6 +32,9 @@ async def main():
         if endpoint == SEARCH_URL:
             host, = body['includeDomains']
             stage = 'application' if 'academic records' in body['query'] else 'final'
+            if host == 'issuer.example' and stage == 'application':
+                # The approved form still wins when the index only lists a generic department page.
+                return payload({'results': [{'url': 'https://issuer.example/department'}]})
             return payload({'results': [{'url': f'https://{host}.invalid/{stage}'},
                                         {'url': f'https://{host}/{stage}'}]})
         if endpoint == CONTENTS_URL:

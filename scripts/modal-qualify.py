@@ -173,7 +173,8 @@ def launch(args):
                 env.update(VERIFY_WEB_ORIGIN=access.url.rstrip("/"), VERIFY_PREVIEW_PASSWORD=secrets.token_hex(24))
                 password = env["VERIFY_PREVIEW_PASSWORD"]
                 if args.live_case:
-                    env.update(provider_env, VERIFY_LIVE_PREVIEW="1")
+                    limit = str(int(args.provider_reservation * 1_000_000))
+                    env.update(provider_env, VERIFY_LIVE_PREVIEW="1", VERIFY_LIVE_PREVIEW_LIMIT_MICROUSD=limit)
             command = ("mkdir -p /candidate; tar xf /candidate.tar -C /candidate; "
                        f"cd /candidate; bash scripts/modal-vm.sh {args.mode}")
             if args.mode == "preview":
@@ -187,7 +188,7 @@ def launch(args):
                 return process.wait()
 
             authorization = {"Cookie": "_modal_connect_token=" + access.token}
-            query = "Oxford" if args.live_case else "Synthetic"
+            query = "Stanford" if args.live_case else "Synthetic"
             endpoint = access.url.rstrip("/") + "/api/v1/institutions?q=" + query
             ready_by = time.monotonic() + 480
             while time.monotonic() < ready_by:
@@ -207,7 +208,7 @@ def launch(args):
                                       "sh", LIVE_CASE_REPORT, timeout=70)
                 summary = report.stdout.read()
                 if report.wait() != 0 or not summary.strip():
-                    raise RuntimeError("The live enrolment case did not report a result")
+                    raise RuntimeError("The live application case did not verify both institutions")
                 print(summary.strip(), flush=True)
                 print(f"Protected frontend URL: {web}", flush=True)
                 write_private_link(access)
@@ -243,8 +244,8 @@ def main():
     parser.add_argument("--provider-reservation", type=Decimal)
     args = parser.parse_args()
     if args.live_case:
-        if args.mode != "preview" or args.provider_reservation != Decimal("0.03"):
-            parser.error("A live preview uses a separate $0.03 provider reservation")
+        if args.mode != "preview" or args.provider_reservation not in (Decimal("0.03"), Decimal("0.06")):
+            parser.error("A live preview uses a separate $0.03 or $0.06 provider reservation")
     elif args.provider_reservation is not None:
         parser.error("Provider reservations are only used by --live-case")
     if args.mode in {"open", "stop"}:
@@ -274,7 +275,7 @@ def main():
         or args.approved_reservation != Decimal("1")
         or args.remaining_testing_budget is None or not args.remaining_testing_budget.is_finite()
         or not Decimal("1") <= args.remaining_testing_budget <= Decimal("12")
-        or args.live_case and args.remaining_testing_budget < Decimal("1.03")
+        or args.live_case and args.remaining_testing_budget < Decimal("1") + args.provider_reservation
     ):
         parser.error("Supply the approved $1 ledger reservation, available allowance, and alphanumeric run ID.")
     return launch(args)

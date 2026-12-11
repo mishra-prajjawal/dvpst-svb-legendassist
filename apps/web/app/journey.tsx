@@ -26,23 +26,33 @@ const initial: State = { step: "intake", draft: { source: null, destination: nul
 const terminal = (job: Job) => job.state !== "QUEUED" && job.state !== "RUNNING";
 const shareReceipt = v.object({ expires_at: v.string() });
 
-function replyFromPlan(plan: Plan, message: string) {
+function replyFromPlan(plan: Plan, message: string): Pick<Turn, "text" | "sources"> {
   if (/\b(?:sources?|evidence|citation|policy)\b/i.test(message)) {
-    return plan.evidence.length ? "Open Sources in your plan to see the official links and the passages this check used."
-      : "This check didn’t retrieve a current official source for the selected stage.";
+    return { text: plan.evidence.length ? "These are the official pages behind this check. The plan includes the specific passages."
+      : "This check didn’t retrieve a current official source for this stage. Use Research again to check for one.",
+      sources: [...new Map(plan.evidence.map((source) => [source.url, { name: source.institution, url: source.url }])).values()] };
   }
   const document = mentionedDocument(message);
   if (document && /\b(?:submit|accept|instead|only have|can i use|enough)\b/i.test(message)) {
     if (plan.document?.officialName.toLowerCase() === document) {
-      return `This plan identifies ${plan.document.officialName} as an option at this stage. Check the requirements and official sources in the plan.`;
+      return { text: `This plan identifies ${plan.document.officialName} as an option at this stage. Check the requirements and official sources in the plan.` };
     }
     const stage = plan.context.stage === "APPLICATION" ? "application review" : "final verification";
-    return `This plan has no verified acceptance rule for ${document} at this stage. Ask ${plan.context.destinationName} whether they can use that document for ${stage}.`;
+    return { text: `This plan has no verified acceptance rule for ${document} at this stage. Ask ${plan.context.destinationName} whether they can use that document for ${stage}.` };
   }
-  if (/\b(?:first|next|do now|what can i submit|how (?:do i|can i) (?:get|request))\b/i.test(message)) {
-    return plan.steps[0]?.detail ?? plan.scopeSummary;
+  const acquisition = /\b(?:how (?:do i|can i) (?:get|request|obtain)|where .*?(?:get|request))\b/i.test(message);
+  const step = (acquisition && plan.steps.find((item) => item.id === "discovered-issuer")) || plan.steps[0];
+  if (step) {
+    return {
+      text: `${step.title}\n${step.detail.split("\n\n")[0]}`,
+      sources: plan.evidence.filter((source) => step.evidenceIds.includes(source.id))
+        .map((source) => ({ name: source.institution, url: source.url })),
+    };
   }
-  return "Tell me if your academic status or application stage changed, or ask about a source or next step in this plan.";
+  if (plan.primaryAction.url) {
+    return { text: plan.scopeSummary, sources: [{ name: "Open the official requirements", url: plan.primaryAction.url }] };
+  }
+  return { text: `This check found no official instructions that establish what ${plan.context.destinationName} will accept at this stage. Use Research again to look for current sources.` };
 }
 
 function saved() {
@@ -233,6 +243,7 @@ export function Journey({ resume = false }: { resume?: boolean }) {
     try {
       const result = await (await import("./job-api")).readJob("/v1/jobs", { body, key: retry.current.key, token: active.token, signal: controller.signal });
       if (controller.signal.aborted) return;
+      retry.current = null;
       store(active, result.job_id, draft);
       setSavedPlan(true);
       shareAttempt.current = null; setShared(null); setSelectedShare(false); setIncludeStatus(false);
@@ -259,9 +270,9 @@ export function Journey({ resume = false }: { resume?: boolean }) {
 
   const update = (patch: Partial<Draft>) => dispatch({ draft: { ...draft, ...patch }, error: "" });
 
-  function turn(role: Turn["role"], text: string) {
+  function turn(role: Turn["role"], text: string, sources?: Turn["sources"]) {
     const id = ++turnId.current;
-    setTurns((history) => [...history.slice(-31), { id, role, text }]);
+    setTurns((history) => [...history.slice(-31), { id, role, text, sources }]);
   }
 
   function send(message: string) {
@@ -274,7 +285,8 @@ export function Journey({ resume = false }: { resume?: boolean }) {
       return;
     }
     if (step === "plan" && job?.plan) {
-      turn("assistant", replyFromPlan(job.plan, message));
+      const reply = replyFromPlan(job.plan, message);
+      turn("assistant", reply.text, reply.sources);
       return;
     }
     setHints({ sourceHint: parsed.sourceHint ?? hints.sourceHint, destinationHint: parsed.destinationHint ?? hints.destinationHint });
@@ -392,6 +404,8 @@ export function Journey({ resume = false }: { resume?: boolean }) {
         } catch (error) { dispatch({ error: describe(error) }); }
       }}>Export JSON</button></>}
       <button disabled={state.busy} onClick={clear}>Clear my plan</button>
+      {draft.source && draft.destination && draft.stage && !job.plan?.clarification &&
+        <button disabled={state.busy} onClick={() => void submit(session)}>Research again</button>}
       {!job.plan?.clarification && <button disabled={state.busy} onClick={() => {
         dispatch({ step: draft.source && draft.destination ? "situation" : "institutions", error: "", notice: "" });
       }}>Edit case</button>}
