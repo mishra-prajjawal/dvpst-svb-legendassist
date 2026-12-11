@@ -558,3 +558,37 @@ the initial mobile runs and 100 / 100 / 100 on desktop. The 90 run had
 100 with no JavaScript requests and 0 ms total blocking time. All nine
 runs scored 100 in Best Practices and Accessibility. The initial outlier
 means the 99 minimum across runs remains unverified.
+
+## 2026-12-11 · Full-height chat intake
+
+Candidate `0e1098f` adds problem-first intake and a follow-up composer to
+the existing check and plan routes. It uses shadcn’s MIT-licensed message
+scroller with Credevia’s CSS. Intake interprets common institution phrases,
+stage and explicit academic status in the browser. The job request and
+provider data boundaries are unchanged. [Chat scope and data handling](chat-intake.md)
+
+Fresh Next route generation and TypeScript passed in an isolated scratch
+directory. The protected Modal VM built the committed candidate, ran its
+existing database and HTTP checks, and passed the Chromium journey. The
+browser covered keyboard registry selection, a natural-language stage
+change, an unresolved document follow-up, resume, export, share isolation,
+deletion and revocation, and a raw-message privacy canary. The pilot test
+requiring live-policy fixtures was skipped in this provider-free preview.
+A separate 390 px browser check confirmed that the IIT Bombay prompt
+found both official institution names and suggested the application and
+still-studying choices. The automatic browser opener timed out twice. The
+launcher saved a private access file and the VM stayed available.
+
+The initial 1440 px load transferred 153,229 encoded JavaScript bytes.
+Lighthouse 13.7.0 against the protected homepage scored 95 / 95 / 96 on
+mobile and 100 / 100 / 100 on desktop. Mobile total blocking time was
+250 / 267 / 209 ms and mobile cumulative layout shift was zero. All six
+runs scored 100 in Best Practices and Accessibility. The mobile runs
+missed the 99 Performance gate. App load benchmarks were outside this
+check.
+
+The Modal preview reserved $1 against the testing allowance. The launcher
+estimated $0.12 at the full 30-minute VM limit. Actual compute usage
+requires dashboard reconciliation. The preview used synthetic test evidence
+and made no paid provider requests. Live program-level research and the
+volunteer usability pilot remain pending.
