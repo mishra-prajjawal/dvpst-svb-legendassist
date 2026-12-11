@@ -38,14 +38,22 @@ class PolicyRefresh:
 
     async def refresh(self, job: UUID, fence: int, request: JobInput, rows: list) -> bool:
         targets = await self.query("""
-            SELECT t.institution_id,t.role,t.canonical_url,t.language,i.display_name
+            SELECT t.institution_id,t.role,t.canonical_url,t.language,i.display_name,t.discover_by_host,
+                   CASE WHEN left(s.canonical_url,length(t.canonical_url))=t.canonical_url THEN d.checked_at END
+                     AS discovery_checked_at
             FROM credevia.policy_targets t JOIN credevia.institutions i ON i.id=t.institution_id
+            LEFT JOIN credevia.policy_discoveries d USING(institution_id,role,stage)
+            LEFT JOIN credevia.source_versions v ON v.id=d.version_id
+            LEFT JOIN credevia.sources s ON s.id=v.source_id
             WHERE t.stage=%s AND i.active AND ((t.role='issuer' AND i.id=%s) OR (t.role='recipient' AND i.id=%s))
         """, (request.stage.value, request.source_institution_id, request.destination_institution_id))
         now = datetime.now(timezone.utc)
-        due = [target for target in targets if not any(
+        def fresh(checked_at):
+            return checked_at is not None and now - timedelta(hours=24) <= checked_at <= now
+
+        due = [target for target in targets if not fresh(target["discovery_checked_at"]) and not any(
             row["role"] == target["role"] and row["canonical_url"] == target["canonical_url"]
-            and now - timedelta(hours=24) <= row["fetched_at"] <= now for row in rows
+            and fresh(row["fetched_at"]) for row in rows
         )]
         if not due:
             return False
@@ -73,7 +81,8 @@ class PolicyRefresh:
         return True
 
     async def refresh_target(self, job: UUID, fence: int, request: JobInput, row) -> None:
-        target = Target(row["display_name"], row["role"], request.stage, row["canonical_url"], row["language"])
+        target = Target(row["display_name"], row["role"], request.stage, row["canonical_url"], row["language"],
+                        row["discover_by_host"])
         claim = uuid4()
         identity = row["institution_id"]
         if not (await self.query("SELECT credevia.claim_policy_refresh(%s,%s,%s,%s,%s,%s) AS ok",
@@ -100,6 +109,23 @@ class PolicyRefresh:
                 tier if tier in ("fast", "priority", "default") else None,
             ))
             return response
+
+        if target.discover_by_host:
+            try:
+                page = await self.providers.discover(target, dispatch)
+                if page is None:
+                    return
+                candidates = await self.providers.extract(target, page, dispatch)
+            except ProviderUnavailable:
+                return
+            quotes = sorted(set(normalize(candidate.passage) for candidate in candidates), key=page.text.index)
+            # Preserve source order and keep a bounded excerpt in the private result and share.
+            passage = "\n\n".join(quotes[:3])
+            if passage and len(passage.encode()) <= 4096:
+                await self.query("SELECT credevia.publish_policy_discovery(%s,%s,%s,%s,%s,%s)", (
+                    job, fence, claim, page.url, passage, page.fetched_at,
+                ))
+            return
 
         reviews = await self.query("""
             SELECT id,anchor,predicates FROM credevia.policy_reviews

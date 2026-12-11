@@ -13,3 +13,4 @@
 - Added a protected full-app Modal preview and separate qualification mode. GitHub Actions now verifies local staging without deploying it.
 - Added a public-policy preview dataset for Oxford and Twente and a 15-minute request-idle shutdown for previews.
 - Added the four-institution ROR pilot, bounded Exa and OpenAI policy refresh, a one-question continuation, and an owner-gated release workflow.
+- Added the script-free Delhi migration certificate replay and stage-specific, source-linked guidance from dynamically discovered university pages.

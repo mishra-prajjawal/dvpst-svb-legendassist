@@ -40,7 +40,7 @@ def main(root: Path) -> None:
     <p>This Credevia hackathon example has no sign-in, document submission, or analytics.</p>
     <p>Vercel hosts the example and may process connection information, such as your IP address, to deliver the pages.</p>
     <p><a href="https://vercel.com/legal/privacy-notice" rel="noreferrer">Vercel privacy notice</a></p>
-    <a href="/example">View the fictional example</a>
+    <a href="/example#unclear">Replay the fictional case</a>
   </main>
 </body>
 </html>

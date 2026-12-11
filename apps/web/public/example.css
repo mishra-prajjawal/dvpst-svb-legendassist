@@ -1,3 +1,13 @@
 body{background:#fafaf7;color:#132638;font:1rem/1.6 system-ui,sans-serif;margin:0}
 header,main,footer{width:min(100% - 2.5rem,42rem);margin-inline:auto}
 header,footer{padding-block:1rem}main{padding-block:3rem}h1{font-size:clamp(1.875rem,1.5rem + 1vw,2.25rem);line-height:1.15;letter-spacing:-.035em}a{color:#125b58;text-underline-offset:.2em}.context{color:#516369}section{border-block:1px solid #d6e0df;padding-block:.65rem}li{margin-block:.4rem}
+.replay h2{line-height:1.25}
+.replay .fixed,.replay .feedback{display:none}
+.replay:has(.fixed:target,.fixed .feedback:target) .original{display:none}
+.replay:has(.fixed:target,.fixed .feedback:target) .fixed,.replay .feedback:target{display:block}
+.receipt{background:#edf3f1;border-radius:.5rem;padding:1rem;display:grid;gap:.75rem}
+.receipt dt{font-weight:700}.receipt dd{margin:0}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
+.cta{background:#125b58;color:white;border-radius:.375rem;display:inline-block;padding:.575rem .875rem;text-decoration:none;font-weight:650}
+.choices a{display:inline-block;padding-block:.35rem}
+.replay .feedback{border-inline-start:.25rem solid #125b58;background:#edf3f1;padding:.55rem .875rem}

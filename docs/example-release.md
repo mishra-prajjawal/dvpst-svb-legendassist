@@ -3,7 +3,8 @@
 Run `bash tests/deploy-example.sh` for the offline deployment check. It uses
 local command doubles and does not call Vercel or Railway. The example build
 has two HTML pages, a stylesheet, and an icon. The fictional example sits at
-`/` and `/example`. Its privacy page sits at `/privacy`.
+`/` and `/example`. Use `/example#unclear` to link directly to the
+[Red Tape Replay](red-tape-replay.md). Its privacy page sits at `/privacy`.
 
 1. In the connected Vercel scope, create the Credevia project. Enable
    Standard Protection and Protection Bypass for Automation. Confirm which

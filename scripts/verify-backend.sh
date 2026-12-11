@@ -87,7 +87,7 @@ if [[ ${VERIFY_LIVE_PREVIEW:-} == 1 ]]; then
     pg < data/pilot-reviews.sql
     pg <<'SQL'
 DELETE FROM credevia.policy_targets t USING credevia.institutions i
-WHERE i.id=t.institution_id AND NOT (t.stage='FINAL_DOCUMENTS' AND (
+WHERE i.id=t.institution_id AND NOT t.discover_by_host AND NOT (t.stage='FINAL_DOCUMENTS' AND (
     (t.role='issuer' AND i.ror_id='https://ror.org/052gg0110') OR
     (t.role='recipient' AND i.ror_id='https://ror.org/006hf6230')));
 SQL
@@ -272,6 +272,10 @@ if [[ ${VERIFY_PROVIDER_CASES:-} == 1 ]]; then
         < apps/api/tests/provider_cases.py | tee "$temp/provider-evaluation"
     [[ $(pg -Atc "SELECT count(*) FROM credevia.provider_reservations WHERE request_kind IS NOT NULL") == 15 ]]
     python3 scripts/policy-evaluation.py data/fixtures/pilot-evaluation.json "$temp/provider-evaluation"
+    pg < apps/api/tests/discovery.sql
+    "${compose[@]}" run --no-deps -T --rm -e "TEST_PASSWORD=$password" --entrypoint sh api -c \
+        'export PGPASSWORD="$(cat /run/secrets/verify_api)"; exec python -' < apps/api/tests/discovery_test.py
+    [[ $(pg -Atc "SELECT count(*) FROM credevia.provider_reservations WHERE request_kind IS NOT NULL") == 27 ]]
 fi
 if [[ ${VERIFY_STAGE_PROVIDERS:-} == 1 ]]; then
     live_usage() {

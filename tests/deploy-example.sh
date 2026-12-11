@@ -23,7 +23,8 @@ case $1 in
         [[ $(jq -r '.version' .vercel/output/config.json) == 3 ]]
         [[ $(jq -r '.orgId,.projectId' .vercel/project.json | sort -u) == synthetic ]]
         if grep -Eiq '<(script|form|input)\b|mailto:|Start a document check' .vercel/output/static/*.html; then exit 1; fi
-        grep -Fq 'Fictional institutions' .vercel/output/static/example.html
+        grep -Fq 'Unofficial recreation · Fictional case' .vercel/output/static/example.html
+        grep -Fq 'href="#fixed">Try the fix' .vercel/output/static/example.html
         grep -Fq 'https://vercel.com/legal/privacy-notice' .vercel/output/static/privacy.html
         echo https://preview.vercel.app ;;
     inspect)

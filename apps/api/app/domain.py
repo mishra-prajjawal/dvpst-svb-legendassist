@@ -154,7 +154,11 @@ def resolve(request: JobInput, source: str, destination: str,
         context=PlanContext(sourceName=source, destinationName=destination,
                             stage=request.stage, academicStatus=request.academic_status),
         primaryAction=Action(kind="CONTACT_ADMISSIONS"),
-        scopeSummary="Ask admissions which document applies to this case.",
+        scopeSummary=("We couldn’t verify a document for application review. Ask the program what academic record "
+                      "it accepts with your application."
+                      if request.stage == Stage.APPLICATION else
+                      "We couldn’t verify a final document. Check the conditions in your offer for proof of conferral, "
+                      "who must send it, and the deadline."),
         checkedAt=now,
     )
     if international and request.qualification_level is None and request.stage == Stage.APPLICATION:
@@ -210,3 +214,17 @@ def resolve(request: JobInput, source: str, destination: str,
             "scopeSummary": "Check the requirements for this document before you submit it.",
         })
     return plan.model_copy(update={"evidence": [rule.evidence for rule in relevant]})
+
+
+def with_discovered_sources(plan: Plan, sources: list[tuple[str, Evidence]]) -> Plan:
+    if plan.outcome != Outcome.ASK or plan.clarification or not sources:
+        return plan
+    recipient = next((evidence for role, evidence in sources if role == "recipient"), None)
+    return plan.model_copy(update={
+        "scopeSummary": "These passages are from university websites. Check the full instructions for your program.",
+        "primaryAction": Action(kind="OPEN_REQUIREMENTS", url=(recipient or sources[0][1]).url),
+        "steps": [Step(id=f"discovered-{role}", title=("Check the destination’s instructions" if role == "recipient"
+                                                        else "Check the issuer’s document instructions"),
+                       detail=evidence.passage, evidenceIds=[evidence.id]) for role, evidence in sources],
+        "evidence": [*(evidence for _, evidence in sources), *plan.evidence],
+    })

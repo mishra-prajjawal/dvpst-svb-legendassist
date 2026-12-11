@@ -10,8 +10,9 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
 from .reporting import Reporter
-from .domain import Evidence, JobInput, Rule, RuleDetail, resolve
+from .domain import Evidence, JobInput, Outcome, Rule, RuleDetail, resolve, with_discovered_sources
 from .policy_refresh import PolicyRefresh
+from .providers import canonical_url
 
 LOG = logging.getLogger(__name__)
 
@@ -52,6 +53,29 @@ async def read_institutions(pool, request: JobInput):
         return {row["id"]: row for row in await cursor.fetchall()}
 
 
+async def read_discovered_sources(pool, request: JobInput):
+    async with pool.connection() as conn:
+        cursor = await conn.execute("""
+            SELECT t.role,t.canonical_url AS host_url,t.language,v.id,v.excerpt,s.canonical_url,
+                   d.checked_at,i.display_name
+            FROM credevia.policy_targets t JOIN credevia.policy_discoveries d USING(institution_id,role,stage)
+            JOIN credevia.source_versions v ON v.id=d.version_id
+            JOIN credevia.sources s ON s.id=v.source_id AND s.institution_id=t.institution_id AND s.role=t.role
+            JOIN credevia.institutions i ON i.id=t.institution_id
+            WHERE t.discover_by_host AND t.stage=%s AND i.active
+              AND ((t.role='issuer' AND t.institution_id=%s) OR (t.role='recipient' AND t.institution_id=%s))
+              AND d.checked_at BETWEEN statement_timestamp()-interval '24 hours' AND statement_timestamp()
+            ORDER BY t.role DESC
+        """, (request.stage.value, request.source_institution_id, request.destination_institution_id))
+        rows = await cursor.fetchall()
+    return [(row["role"], Evidence(id=row["id"], sourceVersionId=row["id"], title="Published university instructions",
+                                  institution=row["display_name"], url=row["canonical_url"],
+                                  retrievedAt=row["checked_at"], scopeLabel=request.stage.value,
+                                  passage=row["excerpt"], language=row["language"]))
+            for row in rows if canonical_url(row["canonical_url"]) == row["canonical_url"]
+            and row["canonical_url"].startswith(row["host_url"])]
+
+
 def plan_from_rows(request: JobInput, source: DictRow, destination: DictRow, rows: list[DictRow]):
     rules = [
         Rule(role=row["role"], scope=row["scope"], effective_at=row["effective_at"],
@@ -80,6 +104,8 @@ async def process(pool: AsyncConnectionPool[AsyncConnection[DictRow]], job: Dict
             rows = await read_rules(pool, request)
         try:
             plan = plan_from_rows(request, source, destination, rows)
+            if plan.outcome == Outcome.ASK and not plan.clarification and len(rows) <= 32:
+                plan = with_discovered_sources(plan, await read_discovered_sources(pool, request))
             result = Jsonb(plan.model_dump(mode="json"))
         except ValidationError:
             LOG.warning("Reviewed policy row failed validation")

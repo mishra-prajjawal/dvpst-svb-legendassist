@@ -37,6 +37,7 @@ class Target:
     stage: Stage
     canonical_url: str
     language: str
+    discover_by_host: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,23 +137,41 @@ class Providers:
         canonical = canonical_url(target.canonical_url)
         if canonical is None:
             return None
+        official_host = urlsplit(canonical).hostname
+        if target.discover_by_host and urlsplit(canonical).path != "/":
+            return None
         if target.role == "issuer":
             query = f"{target.name} registrar degree certificate confirmation letter after course completion"
+            if target.discover_by_host:
+                topic = ("current transcript academic records" if target.stage == Stage.APPLICATION
+                         else "official transcript degree certificate verification delivery")
+                query = f"{target.name} academic office {topic}"
+        elif target.discover_by_host:
+            topic = ("application academic records unofficial transcripts" if target.stage == Stage.APPLICATION
+                     else "admitted students official transcripts degree conferral credential verification")
+            query = f"{target.name} graduate admissions {topic}"
         else:
             stage = "application requirements" if target.stage == Stage.APPLICATION else "final enrolment documents"
             query = f"{target.name} master's {stage} degree certificate provisional graduation confirmation"
         result = await dispatch("exa_search", SEARCH_MAX, 0, lambda: post_json(self.client, SEARCH_URL, self.exa_key, {
             "query": query, "type": "lite", "numResults": 5,
-            "includeDomains": [canonical.removeprefix("https://")],
+            "includeDomains": [official_host if target.discover_by_host else canonical.removeprefix("https://")],
         }))
         matches = result.get("results")
-        if not isinstance(matches, list) or not any(
-            isinstance(row, dict) and isinstance(row.get("url"), str) and canonical_url(row["url"]) == canonical
-            for row in matches[:5]
-        ):
+        if not isinstance(matches, list):
             return None
+        urls = [url for row in matches[:5] if isinstance(row, dict) and isinstance(row.get("url"), str)
+                and (url := canonical_url(row["url"]))]
+        if target.discover_by_host:
+            selected = next((url for url in urls if urlsplit(url).hostname == official_host
+                             and urlsplit(url).path != "/"), None)
+        else:
+            selected = target.canonical_url if canonical in urls else None
+        if selected is None:
+            return None
+        expected = canonical_url(selected)
         loaded = await dispatch("exa_contents", CONTENTS_MAX, 0, lambda: post_json(self.client, CONTENTS_URL, self.exa_key, {
-            "urls": [target.canonical_url], "text": {"maxCharacters": MAX_PAGE_CHARS},
+            "urls": [selected], "text": {"maxCharacters": MAX_PAGE_CHARS},
             "maxAgeHours": 0, "livecrawlTimeout": 8500,
         }))
         rows, statuses = loaded.get("results"), loaded.get("statuses")
@@ -161,20 +180,23 @@ class Providers:
         row, status = rows[0], statuses[0]
         if not isinstance(row, dict) or not isinstance(status, dict):
             return None
-        if not isinstance(row.get("url"), str) or canonical_url(row["url"]) != canonical:
+        if not isinstance(row.get("url"), str) or canonical_url(row["url"]) != expected:
             return None
-        if not isinstance(status.get("id"), str) or canonical_url(status["id"]) != canonical:
+        if not isinstance(status.get("id"), str) or canonical_url(status["id"]) != expected:
             return None
         if status.get("status") != "success" or status.get("source") != "crawled":
             return None
         text = row.get("text")
         if not isinstance(text, str) or not 0 < len(text) <= MAX_PAGE_CHARS:
             return None
-        return Page(target.canonical_url, normalize(text), datetime.now(timezone.utc) - timedelta(seconds=60))
+        return Page(selected, normalize(text), datetime.now(timezone.utc) - timedelta(seconds=60))
 
     async def extract(self, target: Target, page: Page, dispatch: Dispatch,
                       *, anchors: tuple[str, ...] = ()) -> tuple[Candidate, ...]:
-        if len(page.text.encode()) > 9_000:
+        public_text = page.text
+        if target.discover_by_host and len(public_text.encode()) > 8500:
+            public_text = public_text.encode()[:8500].decode(errors="ignore").rsplit(" ", 1)[0]
+        if not public_text or len(public_text.encode()) > 9_000:
             return ()
         body = {
             "model": self.model, "service_tier": "fast", "store": False, "stream": False,
@@ -188,10 +210,14 @@ class Providers:
                 "companion document requirements. Do not infer or broaden the stated policy. "
                 "When review_anchors are supplied, assess each anchor in its surrounding context. "
                 "Return only rules supported by a quotation containing the corresponding anchor. "
-                "Omit an anchor if the nearby text contradicts it or leaves its meaning unclear."
+                "Omit an anchor if the nearby text contradicts it or leaves its meaning unclear. "
+                "For source discovery without anchors, quote the actual document, stage, submission "
+                "instructions and applicable program or credential limits. Use requirement for an "
+                "instruction about transcripts or delivery. If you cannot quote a stage-relevant "
+                "instruction in context, return an empty list."
             ),
             "input": json.dumps({"role": target.role, "stage": target.stage.value,
-                                 "language": target.language, "public_policy": page.text,
+                                 "language": target.language, "public_policy": public_text,
                                  "review_anchors": anchors}, ensure_ascii=False),
             "text": {"format": {"type": "json_schema", "name": "policy_rules",
                                 "strict": True, "schema": Extraction.model_json_schema()}},
@@ -215,7 +241,7 @@ class Providers:
             return ()
         if len(rules) > 8:
             return ()
-        blocks = page.text.split("\n\n")
+        blocks = public_text.split("\n\n")
         if any(not 12 <= len(normalize(rule.passage)) <= 1200
                or not any(normalize(rule.passage) in block for block in blocks) for rule in rules):
             return ()

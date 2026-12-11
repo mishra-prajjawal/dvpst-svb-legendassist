@@ -35,3 +35,13 @@ Both Exa operations and OpenAI completed for each institution. Neither
 reviewed rule was verified, and the checker returned `ASK_ADMISSIONS`
 with no citations. The spend switch stopped further calls after the case.
 [Modal run evidence](../docs/development-state.md#2026-12-11--modal-preview-with-live-sources-and-registry-correction)
+
+## DISC-002 · High · Open for metered provider verification
+
+Selecting IIT Bombay and Stanford in either stage returned an empty fallback.
+The lookup registry contained both institutions, but the resolver only
+dispatched providers for a preapproved page with reviewed excerpts.
+Migration 009 and the source discovery test cover a path for trusted official
+hosts. It caches verbatim, stage-specific excerpts independently of reviewed
+acceptance decisions. Run `VERIFY_PROVIDER_CASES=1 make verify-backend` to
+exercise both paths with simulated provider responses.
