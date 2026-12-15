@@ -266,3 +266,16 @@ Docker build and isolated MySQL download canceled for disk cleanup. Clean Docker
 - [x] Codespaces preview now trusts only the workspace HTTPS origin for the selected port in addition to direct same-origin requests. Reproduced 403 before the fix. Replayed forwarded headers for normal and demo requests and verified donor, NGO and admin sign-in. Invalid origins and missing tokens still failed. Ran 46 tests in 61.456s, OK.
 
 - [x] Correction after testing the actual Codespaces tunnel. The relay rewrites Origin to HTTP localhost on the forwarded port. The preview accepts that exact origin too. Chromium through the external HTTPS URL reached donor, NGO and admin dashboards with three successful login redirects, then signed out and exited demo mode.
+
+- [x] Added a Lucide search icon to dashboard search. Verified demo NGO sign-in and text spacing at 320, 390 and 1440px in Chromium.
+
+- [x] Refreshed navigation, forms, dashboard and impact cards. FoodAssist uses caret-only focus and compact editable donations. The donation wizard now uses shared time and quantity controls, step motion, and editable review.
+- [x] Chromium verified search, prompt focus, negative quantity rejection, retained edits and transitions at 320, 390 and 1440 pixels. Svelte check reported 0 errors and 0 warnings. Node tests passed 9/9.
+- [x] [Render Docker rehearsal](RENDER-TEST.md) passed with 0.15 CPU, 512 MiB, swap disabled, four active sessions and bursts to 64 simultaneous state requests. Repeat with `bash web/test-render.sh`.
+
+- [x] Fixed page, picker, tab and FoodAssist transitions. Chromium observed 17 distinct horizontal positions per donation step at 390 and 1440 px, one position with reduced motion, and a stable 579 px card in the 390 px preview.
+- [x] Replayed Donate food, Hello world, Hello and Resume draft through the forwarded 8192 URL. The draft remained intact and greetings showed zero listing cards or sources. Both local preview ports serve one app instance. Ten unit tests passed and the updated constrained Docker rehearsal passed.
+
+- [x] FoodAssist keeps an explicit expiry month and year, requests the missing day and local time and accepts packs at review and publication. All 12 unit tests passed, Svelte reported zero errors and warnings, and the donor and NGO browser flows passed. Published only in the isolated test instance. The forwarded 8192 preview returned HTTP 200 for the January 2027 example and the review was cancelled.
+
+- [x] [Render release rehearsal](RENDER-TEST.md) passed from the extracted source bundle. Verified the Blueprint schema, simulated HTTPS sign-in and restart, 12/12 unit tests, and zero Svelte diagnostics. Four browser sessions passed with 0.10 CPU and 512 MB (96 ms p95 state reads, 58.4 MB peak) and 0.15 CPU and 512 MiB (86 ms, 58.1 MB). Fixed resize and timeout errors during view transitions and made uncaught browser errors fail the test.

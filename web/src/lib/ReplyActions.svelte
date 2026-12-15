@@ -195,4 +195,21 @@
       padding-bottom: max(20px, env(safe-area-inset-bottom));
     }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.feedback-box[data-state="open"]) {
+      transform-origin: var(--bits-popover-content-transform-origin);
+      animation: feedback 160ms var(--ease-enter);
+    }
+    @keyframes feedback {
+      from { opacity: 0; transform: scale(.96); }
+    }
+    @media (max-width: 700px) {
+      :global(.feedback-box[data-state="open"]) {
+        animation: sheet 250ms var(--ease-smooth);
+      }
+      @keyframes sheet {
+        from { transform: translateY(100%); }
+      }
+    }
+  }
 </style>

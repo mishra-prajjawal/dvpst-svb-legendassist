@@ -7,6 +7,8 @@ const assert = require("node:assert/strict");
     p.setDefaultTimeout(15000);
     p.on("pageerror", (e) => console.log(e.message));
     await p.goto((process.env.TEST_URL || "http://localhost:8188") + "/login/?demo=true");
+    const gate = p.getByText("Continue", { exact: true });
+    if (await gate.isVisible()) await gate.click();
     await p.click("[data-actor=donor1]");
     await p.click("form [type=submit]");
     await p.click(".orb");
@@ -18,13 +20,19 @@ const assert = require("node:assert/strict");
       "0px"
     );
     await click("Donate food");
-    await d.getByLabel("Quantity").fill("20 servings");
+    await d.getByLabel("Quantity", { exact: true }).fill("20 servings");
+    for (const greeting of ["Hello world", "Hello"]) {
+      await p.fill(".composer textarea", greeting);
+      await p.press(".composer textarea", "Enter");
+      await d.locator(".reply").last().getByText(/Resume draft/).waitFor();
+      assert.equal(await d.locator(".slide, details summary").count(), 0);
+    }
     await p.fill(".composer textarea", "Can you list options?");
     await p.press(".composer textarea", "Enter");
     await d.locator(".options").waitFor();
-    assert(!(await d.getByLabel("Quantity").isVisible()));
+    assert(!(await d.getByLabel("Quantity", { exact: true }).isVisible()));
     await click("Resume draft");
-    assert.equal(await d.getByLabel("Quantity").inputValue(), "20 servings");
+    assert.equal(await d.getByLabel("Quantity", { exact: true }).inputValue(), "20 servings");
     await click("My listings");
     await d.locator(".slide").first().waitFor();
     await p.waitForTimeout(500);
@@ -55,7 +63,7 @@ const assert = require("node:assert/strict");
     await d.locator(".feedback-box").waitFor();
     await click("Cancel");
     await click("Close assistant");
-    console.log("Options, resume, carousel, feedback, responsive layout passed");
+    console.log("Greetings, options, resume, carousel, feedback, responsive layout passed");
   } finally {
     await b.close();
   }

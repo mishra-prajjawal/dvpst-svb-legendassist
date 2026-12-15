@@ -139,3 +139,56 @@ test("reply ratings remain scoped and separate from food surveys", async () => {
   rateReply(d, get);
   assert.equal(d.db.one("select count(*) n from chat_feedback").n, 0);
 });
+
+import { localIntent } from "./src/lib/intent.ts";
+test("greetings and unknown messages do not trigger listing results", () => {
+  for (const ngo of [false, true]) {
+    for (const question of ["Hello", "Hello world", "Hi there!", "Hey FoodAssist"]) {
+      assert.equal(localIntent(question, ngo), "greeting");
+    }
+    assert.equal(localIntent("unrecognized", ngo), "help");
+    assert.equal(localIntent("Can you list options?", ngo), "options");
+  }
+  assert.equal(localIntent("My listings", false), "listings");
+  assert.equal(localIntent("20 servings of pasta", false), "post");
+  assert.equal(localIntent("My claims", true), "claims");
+  assert.equal(localIntent("Find a pickup", true), "available");
+});
+
+import { donationDetails, expiryTime, daysInMonth } from "./src/lib/donation.ts";
+test("month-only expiry retains the donor's month without inventing a deadline", () => {
+  const request = "Donate 55 packs of maggie near expiry in  Jan 2027";
+  for (const food of [undefined, { title: "maggie", qty: "55 packs" }]) {
+    const { title, qty, hint } = donationDetails(request, food);
+    assert.equal(title, "maggie");
+    assert.equal(qty, "55 packs");
+    assert.deepEqual(hint, { month: 1, year: 2027, day: "", time: "" });
+    assert.equal(expiryTime(hint), "");
+    hint.day = "15";
+    assert.equal(expiryTime(hint), "");
+    hint.time = "17:45";
+    assert.equal(+expiryTime(hint), new Date(2027, 0, 15, 17, 45).getTime());
+  }
+  assert.equal(localIntent("55 packs of maggie", false), "post");
+  const { hint } = donationDetails("2 packets of rice best before February 2028");
+  assert.equal(daysInMonth(hint), 29);
+  assert.equal(expiryTime({ ...hint, day: "30", time: "14:00" }), "");
+  assert.equal(donationDetails("20 servings of pasta").title, "pasta");
+  assert.equal(donationDetails("20 servings of pasta").hint, undefined);
+});
+
+test("packs are publishable after approval with a valid future deadline", async () => {
+  const { approval } = await import("./src/lib/server/confirm.js");
+  const donor = fixture()("donor1");
+  const call = (fields) => approval(donor, "donor-session", (key) => fields[key] || "");
+  const food = { kind: "post", title: "maggie", qty: "55 packs" };
+  assert.throws(() => call(food));
+  assert.throws(() => call({ ...food, expires: String(Date.now() - 60000) }));
+  const expires = Date.now() + 86400000;
+  const review = call({ ...food, expires: String(expires) });
+  assert.equal(donor.db.one("select count(*) n from meals").n, 40);
+  const result = call({ approval: review.approval, answer: "yes" });
+  const meal = donor.db.one("select qty,expires from meals where id=?", result.id);
+  assert.equal(meal.qty, "55 packs");
+  assert.equal(meal.expires, expires);
+});

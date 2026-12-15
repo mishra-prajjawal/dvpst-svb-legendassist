@@ -7,16 +7,34 @@
   let { ids, card }: { ids: number[]; card: Snippet<[number]> } = $props();
   let api = $state.raw<EmblaCarouselType>(),
     index = $state(0);
+  function navigate(node: HTMLElement) {
+    function arrows(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ArrowLeft") api?.scrollPrev();
+      else if (event.key === "ArrowRight") api?.scrollNext();
+      else return;
+      event.preventDefault();
+    }
+    node.addEventListener("keydown", arrows);
+    return { destroy: () => node.removeEventListener("keydown", arrows) };
+  }
   function init(e: CustomEvent<EmblaCarouselType>) {
     api = e.detail;
     api.on("select", (x) => (index = x.selectedScrollSnap()));
   }
 </script>
 
-<section aria-label="Matching listings" aria-roledescription="carousel">
+<section use:navigate aria-label="Matching listings" aria-roledescription="carousel">
   <div
     class="clip"
-    use:embla={{ options: { align: "start", watchFocus: true }, plugins: [] }}
+    use:embla={{
+      options: {
+        align: "start",
+        watchFocus: true,
+        breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
+      },
+      plugins: [],
+    }}
     onemblaInit={init}
   >
     <div class="track">

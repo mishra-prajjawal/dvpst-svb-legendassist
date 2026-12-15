@@ -8,12 +8,16 @@
   import List from "./tabs-list.svelte";
   import Trigger from "./tabs-trigger.svelte";
   import Content from "./tabs-content.svelte";
+  import Award from "@lucide/svelte/icons/award";
+  import Leaf from "@lucide/svelte/icons/leaf";
+  import Search from "@lucide/svelte/icons/search";
   import Soup from "@lucide/svelte/icons/soup";
   import History from "@lucide/svelte/icons/history";
   import PackageCheck from "@lucide/svelte/icons/package-check";
   import Clock3 from "@lucide/svelte/icons/clock-3";
   import MapPin from "@lucide/svelte/icons/map-pin";
   import Phone from "@lucide/svelte/icons/phone";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Check from "@lucide/svelte/icons/check";
   import Plus from "@lucide/svelte/icons/plus";
   import Users from "@lucide/svelte/icons/users";
@@ -97,7 +101,10 @@
       await tick();
       const el = document.getElementById("meal-" + id);
       el?.focus({ preventScroll: true });
-      el?.scrollIntoView({ block: "center" });
+      el?.scrollIntoView({
+        block: "center",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
     }
   }
   onMount(() => {
@@ -112,6 +119,7 @@
     const t = setInterval(() => (now = Date.now()), 10000);
     return () => clearInterval(t);
   });
+  const claimConfirmed = "Claim confirmed. Your pickup details are ready.";
   async function act(action: string, id: number, answer = "") {
     if (busy) return;
     if (["reject", "ban"].includes(action) && !confirm("Confirm account change?")) return;
@@ -123,7 +131,7 @@
       if (action === "claim") {
         tab = "1";
 
-        message = "Claim confirmed. Your pickup details are ready.";
+        message = claimConfirmed;
       } else if (action === "collect") {
         tab = "2";
         survey = id;
@@ -162,15 +170,18 @@
   </p>
 {:else}
   <div class="stats">
-    {#each admin ? [["Users", s.users.length], ["Pending", pending.length], ["Available", feed.length], ["Servings saved", s.total]] : [["Impact score", s.leaders.find((x) => x.name === s.me?.name)?.score || 0], ["Rank", "#" + (1 + s.leaders.findIndex((x) => x.name === s.me?.name))], ["Collected", history.length]] as stat}<div
+    {#each admin ? [["Users", s.users.length], ["Pending", pending.length], ["Available", feed.length], ["Servings saved", s.total]] : [["Impact score", s.leaders.find((x) => x.name === s.me?.name)?.score || 0], ["Rank", "#" + (1 + s.leaders.findIndex((x) => x.name === s.me?.name))], ["Collected", history.length]] as stat, index}
+      {@const Metric = (admin ? [Users,Clock3,Soup,Leaf] : [Leaf,Award,PackageCheck])[index]}
+      <div
         class="panel"
       >
-        <small>{stat[0]}</small><strong>{stat[1]}</strong>
+        <small><Metric aria-hidden="true" />{stat[0]}</small><strong>{stat[1]}</strong>
       </div>{/each}
   </div>
 {/if}
 {#if (ngo && s.me?.verified) || s.me?.role === "Donor"}<Chat {s} {jump} {refresh} />{/if}
-{#if message}<p class="notice" role="status">{message}</p>{/if}
+{#if message}<p class="notice" role="status">
+    {#if message === claimConfirmed}<CircleCheck class="success inline-check" />{/if}{message}</p>{/if}
 <Tabs
   bind:value={tab}
   onValueChange={() => {
@@ -190,13 +201,16 @@
         <div class="row tools">
           <h2>{ngo ? ["Available food feed", "My claims", "Pickup history"][i] : label}</h2>
           <div class="actions">
-            <Input
-              type="search"
-              aria-label="Search"
-              placeholder={admin && i < 2 ? "Find a user" : "Search food"}
-              bind:value={query}
-              oninput={() => (page = 0)}
-            />
+            <div class="dashboard-search">
+              <Search size={18} aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label="Search"
+                placeholder={admin && i < 2 ? "Find a user" : "Search food"}
+                bind:value={query}
+                oninput={() => (page = 0)}
+              />
+            </div>
             {#if ngo && !i}<Button
                 variant={urgent ? "default" : "secondary"}
                 aria-pressed={urgent}
@@ -273,8 +287,7 @@
                     alt={m.title}
                     src={"/api/v1/photo?id=" + m.id}
                   />{/if}
-                <h3>{m.title}</h3>
-                <b>{m.qty}</b>
+                <div class="meal-title"><h3>{m.title}</h3><b>{m.qty}</b></div>
                 <p><Store />{m.author}</p>
                 {#if m.address}<p><MapPin />{m.address}</p>{/if}
                 <small>
@@ -286,11 +299,8 @@
                     disabled={!s.me?.verified || !!busy}
                     onclick={() => act("claim", m.id)}
                   >
-                    {busy === m.id
-                      ? "Claiming…"
-                      : s.me?.verified
-                        ? "Claim food"
-                        : "Claim locked"}<ArrowRight />
+                    {#if busy === m.id}<span role="status">Claiming…</span>
+                    {:else}{s.me?.verified ? "Claim food" : "Claim locked"}{/if}<ArrowRight />
                   </Button>
                 {:else if ngo && !m.collected}
                   <div class="actions">
@@ -302,7 +312,8 @@
                       </Button>{:else}<Button href={"tel:" + m.phone} variant="secondary">
                         <Phone /> Call now
                       </Button>{/if}<Button disabled={!!busy} onclick={() => act("collect", m.id)}>
-                      <Check /> Collected
+                      {#if busy === m.id}<span role="status">Recording collection…</span>
+                      {:else}<Check /> Collected{/if}
                     </Button>
                   </div>
                 {:else if m.collected}
@@ -330,6 +341,7 @@
 </Tabs>
 {#if survey && history.some((m) => m.id === survey)}
   <dialog use:modal onclose={() => (survey = 0)}>
+    <p role="status"><CircleCheck class="success inline-check" />Collection recorded.</p>
     <h2>Was the quality acceptable?</h2>
     <p>{history.find((m) => m.id === survey)?.title}</p>
     <div class="actions">
@@ -342,3 +354,23 @@
     </div>
   </dialog>
 {/if}
+
+<style>
+  .dashboard-search {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex: 1;
+  }
+  .dashboard-search :global(svg) {
+    position: absolute;
+    inset-inline-start: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--muted-foreground, #53665e);
+  }
+  .dashboard-search :global(input[type="search"]) {
+    padding-inline-start: 2.55rem;
+  }
+</style>

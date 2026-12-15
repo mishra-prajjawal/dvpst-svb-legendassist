@@ -33,7 +33,10 @@ const base = process.env.TEST_URL || "http://127.0.0.1:8190";
     }
     async function actor(name) {
       const p = await (await browser.newContext()).newPage();
-      p.on("pageerror", (e) => console.log("PAGE", e.message));
+      p.on("pageerror", (e) => {
+        process.exitCode = 1;
+        console.error("PAGE", e.message);
+      });
       p.setDefaultTimeout(16000);
       await p.goto(base + "/login/?demo=true");
       if (await p.getByText("Continue", { exact: true }).isVisible())

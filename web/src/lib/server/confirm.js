@@ -1,8 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { token, transition, snapshot, bus } from "./store.js";
 const pending = new Map();
-export function publish({ me, db }, fields, photo = null) {
-  if (me?.role !== "Donor") error(403);
+function validateDonation(fields) {
   const { title, qty, address } = fields,
     expires = Number(fields.expires);
   if (
@@ -10,12 +9,17 @@ export function publish({ me, db }, fields, photo = null) {
     title.length > 120 ||
     !address ||
     address.length > 400 ||
-    !/^\d{1,6}( servings?| meals?| portions?| kg| packets?)?$/i.test(qty) ||
+    !/^\d{1,6}( servings?| meals?| portions?| kg| pack(?:et)?s?)?$/i.test(qty) ||
     !parseInt(qty) ||
     !Number.isSafeInteger(expires) ||
     expires <= Date.now()
   )
     error(400, "Enter food, positive quantity, a future expiry and pickup address.");
+  return { title, qty, address, expires };
+}
+export function publish({ me, db }, fields, photo = null) {
+  if (me?.role !== "Donor") error(403);
+  const { title, qty, address, expires } = validateDonation(fields);
   return Number(
     db.run(
       "insert into meals(title,qty,expires,address,donor,created,photo) values(?,?,?,?,?,?,?)",
@@ -62,6 +66,7 @@ export function approval(l, sid, get) {
             address: meal.address,
             expires: String(meal.expires),
           };
+    if (kind === "post") validateDonation(draft);
     const approval = token();
     if (pending.size >= 128) pending.delete(pending.keys().next().value);
     pending.set(approval, { kind, draft, id, sid, until: Date.now() + 600000 });

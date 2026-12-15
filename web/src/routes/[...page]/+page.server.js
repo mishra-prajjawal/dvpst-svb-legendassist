@@ -6,7 +6,7 @@ export function load({ locals: l, params, url }) {
   const path = url.pathname.replace(/^\/+|\/+$/g, "");
   const role = l.me?.role;
   const home = { Admin: "admin-panel", Donor: "donations/donor", NGO: "donations/ngo" }[role];
-  if (path === "dashboard") redirect(303, home ? "/" + home + "/" : "/login/");
+  if (path === "dashboard" || path === "d") redirect(303, home ? "/" + home + "/" : "/login/");
   if (path === "signup" && l.sim) redirect(303, "/login/");
   if (!["", "login", "signup", "docs"].includes(path)) {
     if (

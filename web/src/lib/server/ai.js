@@ -81,7 +81,7 @@ export function pickupFacts(meals, intent, capacity, sim) {
   const describe = (m) => ({
     title: sim && m.id <= 40 ? m.title.slice(0, 80) : "Listing " + m.id,
     quantity:
-      m.qty.match(/^\d+ *(?:servings?|meals?|portions?|kg|packets?)?$/i)?.[0] || "unspecified",
+      m.qty.match(/^\d+ *(?:servings?|meals?|portions?|kg|pack(?:et)?s?)?$/i)?.[0] || "unspecified",
     minutesLeft: Math.max(0, Math.ceil((m.expires - Date.now()) / 60000)),
   });
   if (intent === "claims")
@@ -140,7 +140,7 @@ export async function chat(state, fields, sid, meals, signal) {
   let intent = decision === "help" ? shortcut(role, question) : decision;
   if (
     role === "Donor" &&
-    /\b(repeat|post|donate|share|servings?|kg|packets?)\b/i.test(question) &&
+    /\b(repeat|post|donate|share|servings?|kg|pack(?:et)?s?)\b/i.test(question) &&
     (intent === "help" || intent === "listings")
   )
     intent = "post";
