@@ -11,6 +11,16 @@ This configuration is for a four-person presentation with disposable data. A sin
 5. Keep DEMO_ONLY=true and ENABLE_AI=false for the public sandbox. FoodAssist runs local shortcuts, expiry parsing, confirmations and listing recommendations. The public demo needs no OpenAI key. For a separately access-controlled trial, an operator can enable AI and configure OPENAI_API_KEY as a server secret. The local budget ledger in /tmp resets on restart. It cannot enforce a lasting spend limit.
 6. The Blueprint disables automatic code deploys. For subsequent releases, deploy the specific tested commit from the service dashboard. Blueprint changes can still update resources. Record the previous good commit so you can redeploy it if needed. Redeploying reseeds demo data.
 
+## Troubleshooting startup
+
+If the log says `Listening on http://127.0.0.1:8188`, use the root Dockerfile's default command, set `HOST=0.0.0.0` and let Render supply `PORT`. The launcher also forces the public bind address when `RENDER_EXTERNAL_HOSTNAME` is set.
+
+If `GET /health/` returns 500 with `EACCES: permission denied, mkdir 'data'`, check the deployed commit and Dockerfile. The shared request hook opens SQLite before the health handler runs. With `DEMO_ONLY=false`, a request without a demo cookie needs `/app/data/foodconnect.sqlite`. The image must create `/app/data` for the `node` user. Look for `install -d -m 0700 -o node -g node /app/data` and `test -w /app/data` in the final build stage. A disk mounted over that directory must also allow writes by the runtime user.
+
+For a temporary registration trial, keep `DEMO_ONLY=false`. The Blueprint defaults to demo mode, so check the service settings after syncing it. `ENABLE_AI` and `AI_LEDGER_DIR` control FoodAssist separately. Neither changes the database path. Without persistent storage, registrations and donations can disappear on restart or redeploy.
+
+After deploying, check that `/health/` returns HTTP 200 with `ok` and that `/` loads. The local `node web/render-origin-test.mjs` rehearsal checks registration and login in one disposable container and the demo reset in another.
+
 ## Presentation checks
 
 - Two minutes before presenting, open the service and check /health/ returns ok. Render [spins down idle free services after 15 minutes](https://render.com/docs/free) and waking one can take about a minute. A restart, spin-down or deploy clears all sessions and donations. Avoid deploying or resetting during the presentation.

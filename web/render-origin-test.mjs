@@ -6,31 +6,42 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 const host = "foodconnect-preview.example.test";
-const id = docker(
-  "run",
-  "--detach",
-  "--cpus=0.10",
-  "--memory=512000000",
-  "--memory-swap=512000000",
-  "--publish",
-  "127.0.0.1::10000",
-  "--env",
-  "PORT=10000",
-  "--env",
-  "ENABLE_AI=false",
-  "--env",
-  "RENDER_EXTERNAL_HOSTNAME=" + host,
-  "foodconnect:ui-check"
-);
+for (const demoOnly of [false, true]) {
+  const id = docker(
+    "run",
+    "--detach",
+    "--cpus=0.10",
+    "--memory=512000000",
+    "--memory-swap=512000000",
+    "--publish",
+    "127.0.0.1::10000",
+    "--env",
+    "PORT=10000",
+    "--env",
+    "HOST=127.0.0.1",
+    "--env",
+    "DEMO_ONLY=" + demoOnly,
+    "--env",
+    "ENABLE_AI=false",
+    "--env",
+    "RENDER_EXTERNAL_HOSTNAME=" + host,
+    "foodconnect:ui-check"
+  );
+  try {
+    await exercise(id, demoOnly);
+  } finally {
+    docker("rm", "--force", id);
+  }
+}
 
-try {
+async function exercise(id, demoOnly) {
   let base;
   const jar = new Map();
   async function call(path, body, origin = "https://" + host) {
     const r = await fetch(base + path, {
       headers: {
         cookie: Array.from(jar, ([k, v]) => k + "=" + v).join("; "),
-        "x-csrftoken": jar.get("demo_sid_csrf") || "",
+        "x-csrftoken": jar.get(demoOnly ? "demo_sid_csrf" : "sid_csrf") || "",
         origin,
         accept: "application/json",
       },
@@ -53,7 +64,11 @@ try {
       const health = await fetch(base + "/health/", { signal: AbortSignal.timeout(2000) }).catch(
         () => null
       );
-      if (health?.ok && (await health.text()) === "ok") return;
+      if (health) {
+        assert.equal(health.status, 200, "GET /health/ failed with DEMO_ONLY=" + demoOnly);
+        assert.equal(await health.text(), "ok");
+        return;
+      }
       await sleep(500);
     }
     throw Error("Health check failed");
@@ -61,6 +76,25 @@ try {
   await ready();
   const state = async () => (await call("/api/v1/state")).json();
   const initial = await state();
+  if (!demoOnly) {
+    assert.equal(initial.sim, false);
+    assert.notEqual(docker("exec", id, "id", "-u"), "0");
+    docker("exec", id, "test", "-s", "/app/data/foodconnect.sqlite");
+    assert.equal((await fetch(base + "/", { method: "HEAD" })).status, 200);
+    const login = { username: "health-donor", password: "TrialDonor!42" };
+    const registration = await call("/api/v1/register", {
+      ...login,
+      confirm: login.password,
+      role: "Donor",
+      phone: "+12025550101",
+      address: "1 Example Lane",
+    });
+    assert.equal(registration.status, 200);
+    assert.equal((await call("/api/v1/login", login)).status, 200);
+    assert.equal((await state()).me.name, login.username);
+    console.log("DEMO_ONLY=false: health 200, HEAD / 200, non-root SQLite signup and login passed");
+    return;
+  }
   assert(initial.demoOnly && initial.sim && !initial.chat);
   assert.equal(initial.actors.length, 22);
   const login = { username: "donor1", password: initial.demoPass };
@@ -90,6 +124,4 @@ try {
   console.log(
     "Confirmed 55 packs. Restart cleared the demo session and test donation. Fresh login passed."
   );
-} finally {
-  docker("rm", "--force", id);
 }

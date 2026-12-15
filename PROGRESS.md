@@ -1,3 +1,29 @@
+## Render startup repair
+
+- [x] Bind to all interfaces on Render and create a private SQLite directory owned by the runtime user. Check write access at build time and exercise both modes in `web/render-origin-test.mjs`.
+
+Reproduced the health failure from `436b4a9` in Docker with `DEMO_ONLY=false`. The patched image passed the same probe and a burst of requests with `ENABLE_AI=true` and no API key. These results cover local containers only.
+
+```text
+Before
+GET /health/ HTTP 500
+Error: EACCES: permission denied, mkdir 'data'
+
+After
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0
+ℹ skipped 0
+svelte-check found 0 errors and 0 warnings
+node:node drwx------ /app/data
+Listening on http://0.0.0.0:10000
+GET /health/ HTTP 200
+HTTP 200 responses for / and /health/ at 8 concurrent: 64 / 64
+DEMO_ONLY=false: health 200, HEAD / 200, non-root SQLite signup and login passed
+PORT=10000, derived HTTPS origin, Secure + HttpOnly cookies, valid login 200, foreign origin 403
+Confirmed 55 packs. Restart cleared the demo session and test donation. Fresh login passed.
+```
+
 ## FoodAssist redesign on the SvelteKit branch
 
 - [x] Solid launcher and header, Markdown, borderless composer, listing carousel and feedback.

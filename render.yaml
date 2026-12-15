@@ -6,6 +6,8 @@ services:
     autoDeployTrigger: "off"
     healthCheckPath: /health/
     envVars:
+      - key: HOST
+        value: "0.0.0.0"
       - key: DEMO_ONLY
         value: "true"
       - key: ENABLE_AI
