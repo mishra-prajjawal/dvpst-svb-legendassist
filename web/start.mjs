@@ -1,0 +1,8 @@
+// Use Render's public origin and Codespaces' rewritten local Origin for CSRF.
+const { RENDER_EXTERNAL_HOSTNAME, PORT = "8188" } = process.env;
+process.env.PORT = PORT;
+process.env.ORIGIN ||= RENDER_EXTERNAL_HOSTNAME
+  ? "https://" + RENDER_EXTERNAL_HOSTNAME
+  : "http://localhost:" + PORT;
+process.env.BODY_SIZE_LIMIT ||= "6M";
+await import("./build/index.js");

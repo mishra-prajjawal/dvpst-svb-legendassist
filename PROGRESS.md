@@ -1,3 +1,56 @@
+# Node and SvelteKit release
+
+The active preview uses Node 24 and SvelteKit. Earlier Django milestones below describe the preserved checkpoint.
+
+- [x] One origin and service, reactive role dashboards, live updates, scoped cache, simulation and local account separation.
+- [x] Restored bowl and leaves logo, shadcn-svelte controls, accessible password fields, responsive screens and floating role guide.
+- [x] Conditional claims, verification, collection, quality survey and impact.
+- [x] Optional OpenAI Decisions routing and streaming Responses with bounded history. No-key mode retains shortcuts and pickup sorting.
+- [x] Docker and Render packaging for one disposable service. No remote deployment.
+
+## Local release verification
+
+The following output covers service tests, browser automation, origin and token checks, and a synthetic Docker exercise with 0.15 CPU and 512 MiB. Four sessions keep SSE open. Each of ten lifecycles includes two concurrent claim attempts with one expected conflict. The final sweep issues parallel dashboard reads across those four sessions. This measures warm local HTTP response times. It excludes public network latency, cold starts and paid AI latency. The final number is peak cgroup memory in bytes.
+
+```text
+
+> web@1.0.0 test
+> node --test store.test.js
+
+✔ PBKDF2 salts and checks passwords (546.246184ms)
+✔ demo scopes and cache invalidation (9.479255ms)
+✔ one winner, one collection, scoped survey (11.474764ms)
+✔ no-key recommendations respect capacity, exclusions and role (7.603314ms)
+✔ conversation rolls off old pairs without splitting the latest turn (3.428348ms)
+✔ ambiguous help links stay inside the active role (0.818434ms)
+✔ chat keeps available food out of active claims and history (0.649072ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 679.565689
+svelte-check found 0 errors and 0 warnings
+Login 200, foreign site 403, invalid CSRF token 403
+Streaming navigation passed
+Registration, password controls and session restoration passed
+Login []
+Admin []
+NGO []
+Donor []
+Impact []
+Four interactive sessions passed
+Full lifecycle 10 p50 103 p95 191 max 191 ms
+4 concurrent, 159 req/s 32 p50 9 p95 82 max 84 ms
+8 concurrent, 155 req/s 64 p50 21 p95 100 max 179 ms
+16 concurrent, 143 req/s 128 p50 96 p95 209 max 470 ms
+32 concurrent, 151 req/s 256 p50 123 p95 573 max 1232 ms
+64 concurrent, 231 req/s 512 p50 104 p95 1307 max 1875 ms
+49545216
+ ```
+
 # PROGRESS.md — Live Build Checklist (1:1 with PROJECT_SPEC.md)
 
 > The agent ticks each box only when it meets the Definition of Done (implemented + reachable/aesthetic + event-wired/reactive + tested + secure + documented). Keep this honest — it is the proof that nothing was skipped.

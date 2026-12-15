@@ -2,14 +2,9 @@ services:
   web:
     build: .
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8188:8000"
     environment:
-      FOODCONNECT_PRODUCTION: "false"
-      DATABASE_URL: sqlite:////data/db.sqlite3
-      DEBUG: "true"
-    volumes:
-      - db-data:/data
-      - local-media:/app/src/media
-volumes:
-  db-data:
-  local-media:
+      ORIGIN: http://localhost:8188
+      DEMO_ONLY: "true"
+    cpus: 0.15
+    mem_limit: 512m

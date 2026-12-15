@@ -5,7 +5,11 @@
   "main": "index.js",
   "scripts": {
     "build:css": "tailwindcss -i ./src/static/css/input.css -o ./src/static/css/output.css --minify",
-    "watch:css": "tailwindcss -i ./src/static/css/input.css -o ./src/static/css/output.css --watch"
+    "watch:css": "tailwindcss -i ./src/static/css/input.css -o ./src/static/css/output.css --watch",
+    "build": "npm --prefix web run build",
+    "start": "npm --prefix web start",
+    "test": "npm --prefix web test",
+    "check": "npm --prefix web run check"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

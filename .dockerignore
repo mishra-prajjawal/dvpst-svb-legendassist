@@ -22,3 +22,9 @@ PROJECT_SPEC.md
 BUILD_PLAYBOOK.md
 STYLE_GUIDE.md
 AGENTS.md
+
+web/node_modules
+web/.svelte-kit
+web/build
+web/data
+web/.env*

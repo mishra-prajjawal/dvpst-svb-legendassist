@@ -32,3 +32,7 @@ db.sqlite3-shm
 
 # Ephemeral deploy docs
 docs/render_guide.md
+
+web/build/
+web/.svelte-kit/
+web/data/

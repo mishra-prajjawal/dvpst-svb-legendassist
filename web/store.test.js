@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { hash, check, snapshot, transition, seed, bus } from "./src/lib/server/store.js";
+import { recommend } from "./src/lib/server/assistant.js";
+test("PBKDF2 salts and checks passwords", async () => {
+  const saved = await hash("Secret234");
+  assert.notEqual(saved, await hash("Secret234"));
+  assert.equal(await check("Secret234", saved), true);
+  assert.equal(await check("other", saved), false);
+});
+function fixture() {
+  const db = seed();
+  return (name) => ({ db, sim: true, me: db.one("select * from users where name=?", name) });
+}
+test("demo scopes and cache invalidation", () => {
+  const actor = fixture();
+  const admin = snapshot(actor("admin"));
+  assert.equal(admin.users.length, 22);
+  assert.equal(admin.meals.length, 40);
+  const a = actor("ngo1");
+  const before = snapshot(a);
+  assert.equal(before, snapshot(a));
+  assert.ok(before.meals.filter((m) => !m.ngo).every((m) => !m.phone && m.expires > Date.now()));
+  assert.ok(snapshot(actor("ngo2")).meals.every((m) => !m.address && !m.phone));
+  assert.equal(snapshot(actor("donor1")).users.length, 0);
+  bus.emit("true");
+  assert.notEqual(snapshot(a), before);
+});
+test("one winner, one collection, scoped survey", () => {
+  const actor = fixture(),
+    a = actor("ngo1"),
+    b = actor("ngo3");
+  const m = snapshot(a).meals.find((m) => !m.ngo);
+  for (const user of ["ngo2", "admin", "donor1"])
+    assert.throws(() => transition(actor(user), "claim", m.id));
+  transition(a, "claim", m.id);
+  assert.throws(() => transition(b, "claim", m.id));
+  assert.throws(() => transition(b, "collect", m.id));
+  transition(a, "collect", m.id);
+  assert.throws(() => transition(a, "collect", m.id));
+  assert.throws(() => transition(b, "feedback", m.id, "yes"));
+  transition(a, "feedback", m.id, "yes");
+  bus.emit("true");
+  assert.ok(snapshot(a).meals.some((row) => row.id === m.id && row.feedback === 1));
+});
+test("no-key recommendations respect capacity, exclusions and role", async () => {
+  const actor = fixture(),
+    a = actor("ngo1");
+  const enabled = process.env.ENABLE_AI;
+  process.env.ENABLE_AI = "false";
+  try {
+    assert.deepEqual(await recommend(a, 1, []), { id: null, ai: false });
+    const pick = await recommend(a, 50, []);
+    assert.equal(pick.ai, false);
+    assert.notEqual(pick.id, null);
+    assert.notEqual((await recommend(a, 50, [pick.id])).id, pick.id);
+    await assert.rejects(recommend(actor("ngo2"), 50, []));
+  } finally {
+    if (enabled === undefined) delete process.env.ENABLE_AI;
+    else process.env.ENABLE_AI = enabled;
+  }
+});
+test("conversation rolls off old pairs without splitting the latest turn", async () => {
+  const { compact } = await import("./src/lib/server/ai.js");
+  const history = Array.from({ length: 40 }, (_, i) => ({
+    role: i % 2 ? "assistant" : "user",
+    content: String(i) + "x".repeat(1700),
+  }));
+  assert.ok(compact(history));
+  assert.ok(Buffer.byteLength(JSON.stringify(history)) <= 48000);
+  assert.equal(history[0].role, "user");
+  assert.ok(history.at(-1).content.startsWith("39"));
+});
+
+test("ambiguous help links stay inside the active role", async () => {
+  const { shortcut } = await import("./src/lib/server/ai.js");
+  assert.equal(shortcut("Donor", "I want to post my extra food"), "post");
+  assert.equal(shortcut("Admin", "How do I review NGO approvals?"), "verify");
+  assert.equal(shortcut("NGO", "Where are my active claims?"), "claims");
+  assert.equal(shortcut("NGO", "Approve an account"), "help");
+});
+
+test("chat keeps available food out of active claims and history", async () => {
+  const { pickupFacts } = await import("./src/lib/server/ai.js");
+  const meal = { qty: "12 servings", expires: Date.now() + 900000 };
+  const meals = [
+    { ...meal, id: 1, title: "Rice" },
+    { ...meal, id: 2, title: "Soup", ngo: 1 },
+    { ...meal, id: 3, title: "Bread", ngo: 1, collected: 1 },
+  ];
+  assert.deepEqual(
+    pickupFacts(meals, "claims", 0, true).activeClaims.map((x) => x.title),
+    ["Soup"]
+  );
+  assert.deepEqual(
+    pickupFacts(meals, "recommend", 20, true).availableUnclaimed.map((x) => x.title),
+    ["Rice"]
+  );
+  assert.deepEqual(pickupFacts(meals, "history", 0, true), { collectedCount: 1 });
+});
