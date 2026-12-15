@@ -1,3 +1,38 @@
+## FoodAssist redesign on the SvelteKit branch
+
+- [x] Solid launcher and header, Markdown, borderless composer, listing carousel and feedback.
+- [x] Options requests preserve the unfinished donation behind Resume draft.
+
+Browser and service checks plus local Docker at 0.15 CPU and 512 MiB. Final line records peak cgroup memory in bytes.
+
+~~~text
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2429.482188
+svelte-check found 0 errors and 0 warnings
+Options, resume, carousel, feedback, responsive layout passed
+Login []
+Admin []
+NGO []
+Donor []
+Impact []
+Four interactive sessions passed
+donor1 confirmed, session preserved
+ngo1 confirmed, session preserved
+Full lifecycle 10 p50 121 p95 190 max 190 ms
+4 concurrent, 150 req/s 32 p50 25 p95 43 max 48 ms
+8 concurrent, 135 req/s 64 p50 48 p95 105 max 121 ms
+16 concurrent, 129 req/s 128 p50 93 p95 204 max 228 ms
+32 concurrent, 143 req/s 256 p50 103 p95 587 max 1296 ms
+64 concurrent, 219 req/s 512 p50 198 p95 469 max 2064 ms
+180391936
+~~~
+
 ## Messenger release
 
 - [x] Responsive messenger, scoped confirmations, source previews and exact listing navigation.

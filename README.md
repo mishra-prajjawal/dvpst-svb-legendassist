@@ -59,3 +59,11 @@ For registration use a local instance with DEMO_ONLY=false and run `TEST_URL=htt
 The sparkle launcher opens a desktop panel or a full-screen chat at 700px and below. Close it with the top-right button or Escape. Donors can enter “20 servings of pasta”, choose the best-before time, review and publish. Verified NGOs can find, claim and collect food. Each write requires a separate confirmation. Confirmations expire after ten minutes. The regular form remains available for photo uploads.
 
 On a disposable instance, run `TEST_URL=http://localhost:8188 node web/messenger.cjs` to test approvals, cancellation and login continuity. This test creates and collects donations. The public preview runs on 8188. A local test container is temporary and its port is not a second preview.
+
+## FoodAssist
+
+Open the green star on a donor or verified NGO dashboard. Ask “Can you list options?” for available shortcuts. A pending donation collapses into Resume draft. Browse results with a swipe or the previous and next controls. The source disclosure above a reply links to the records used.
+
+Thumbs up and thumbs down save ratings to the current FoodConnect database. A negative rating includes a reason and optional comment. The feedback endpoint stores a turn identifier and the rating, without copying the chat transcript. Demo feedback disappears on reset or restart. These ratings do not affect food-quality scores.
+
+Run `TEST_URL=http://localhost:8188 node web/foodassist.cjs` against a fresh disposable simulation to check the composer, draft recovery, carousel and feedback controls.

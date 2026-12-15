@@ -1,28 +1,34 @@
 <script lang="ts">
+  let markdown = $state.raw<Promise<typeof import("svelte-streamdown")>>();
+  import ListingRow from "./ListingRow.svelte";
+  import ReplyActions from "./ReplyActions.svelte";
+  import { asksOptions } from "./intent";
+  import Stop from "@lucide/svelte/icons/square";
+
   import { getContext, tick, onDestroy, onMount } from "svelte";
   import { post, type State, type Meal } from "./api";
   import Button from "./button.svelte";
   import Input from "./input.svelte";
-  import Sparkles from "@lucide/svelte/icons/sparkles";
   import X from "@lucide/svelte/icons/x";
   import Send from "@lucide/svelte/icons/arrow-up";
   import Down from "@lucide/svelte/icons/arrow-down";
-  import Copy from "@lucide/svelte/icons/copy";
-  import Retry from "@lucide/svelte/icons/rotate-ccw";
-  import Edit from "@lucide/svelte/icons/pencil";
-  import Up from "@lucide/svelte/icons/thumbs-up";
-  import Bad from "@lucide/svelte/icons/thumbs-down";
   import Book from "@lucide/svelte/icons/book-open";
   import Clock from "@lucide/svelte/icons/clock-3";
   import Soup from "@lucide/svelte/icons/soup";
-  import Check from "@lucide/svelte/icons/check";
   let {
     s,
     jump,
     refresh,
   }: { s: State; jump: (tab: string, id?: number) => void; refresh: () => Promise<void> } =
     $props();
-  type Turn = { q: string; text: string; ids: number[]; intent: string; vote?: number };
+  type Turn = {
+    key: string;
+    q: string;
+    text: string;
+    ids: number[];
+    intent: string;
+    vote?: number;
+  };
   type Draft = { title: string; qty: string; address: string; expires: string };
   type Review = { kind: string; approval: string; draft: Draft };
   let ngo = $derived(s.me?.role === "NGO"),
@@ -34,7 +40,7 @@
   let dialog: HTMLDialogElement,
     box: HTMLDivElement,
     input: HTMLTextAreaElement,
-    controller: AbortController | undefined;
+    controller = $state<AbortController>();
   let turns = $state<Turn[]>([]),
     text = $state(""),
     busy = $state(false),
@@ -43,9 +49,20 @@
     issue = $state(""),
     capacity = $state<number>(),
     follow = $state(true),
-    copied = $state(-1),
+    suspended = $state(false),
     height = $state(0);
   const blank = () => ({ title: "", qty: "", address: s.me?.address || "", expires: "" });
+  let now = $state(Date.now());
+  onMount(() => {
+    const timer = setInterval(() => (now = Date.now()), 30000);
+    return () => clearInterval(timer);
+  });
+  function deadline(ms: number, past: boolean) {
+    const n = Math.ceil((ms - now) / 60000);
+    if (past) return "Collected " + new Date(ms).toLocaleDateString();
+    if (n <= 0) return "Expired";
+    return (n >= 60 ? Math.floor(n / 60) + "h " : "") + (n % 60) + " min left";
+  }
   const date = (v: string) => new Date(+v).toLocaleString();
   function local(v: string) {
     if (!v) return "";
@@ -65,9 +82,12 @@
     });
   }
   const memory =
-    getContext<Map<string, { turns: Turn[]; draft?: Draft; review?: Review; text: string }>>(
-      "assistant"
-    );
+    getContext<
+      Map<
+        string,
+        { turns: Turn[]; draft?: Draft; suspended?: boolean; review?: Review; text: string }
+      >
+    >("assistant");
   onMount(() => {
     const key = [s.sim, s.me?.id, s.csrf].join("-");
     const saved = memory.get(key);
@@ -75,6 +95,7 @@
     if (saved) {
       turns = saved.turns;
       draft = saved.draft;
+      suspended = !!saved.suspended;
       review = saved.review;
       text = saved.text;
     }
@@ -87,7 +108,7 @@
     vv?.addEventListener("resize", resize);
     return () => {
       vv?.removeEventListener("resize", resize);
-      memory.set(key, { turns, draft, review, text });
+      memory.set(key, { turns, draft, suspended, review, text });
     };
   });
   onDestroy(() => controller?.abort());
@@ -98,7 +119,9 @@
     issue = "";
     busy = true;
     follow = true;
-    turns = [...turns.slice(-15), { q, text: "", intent: "", ids: [] }];
+    suspended = !!draft;
+    dialog.querySelector(".suggestions")?.scrollTo(0, 0);
+    turns = [...turns.slice(-15), { key: crypto.randomUUID(), q, text: "", intent: "", ids: [] }];
     const t = turns[turns.length - 1];
     await tick();
     box
@@ -123,6 +146,11 @@
     let sourceIds: number[] | undefined;
     let food = { title: "", qty: "" };
     try {
+      if (asksOptions(q)) {
+        t.intent = "options";
+        t.text = "Here’s what you can do in FoodAssist.";
+        return;
+      }
       if (s.chat && !prompts.includes(q) && !repeat) {
         controller = new AbortController();
         const r = await fetch("/api/v1/chat", {
@@ -157,6 +185,11 @@
         return;
       }
       if (intent === "post" && !ngo) {
+        suspended = false;
+        if (draft && q === "Donate food") {
+          t.text = "Continue your donation below.";
+          return;
+        }
         const last = repeat ? s.meals[0] : undefined;
         const match = q.match(/(\d+)\s*(servings?|kg|packets?|portions?|meals?)\b/i);
         draft = {
@@ -194,8 +227,13 @@
       t.ids = sourceIds ?? list.slice(0, 3).map((m) => m.id);
       t.text ||= list.length ? "Here are your matches." : "No matching listings right now.";
     } catch (e) {
+      if (controller?.signal.aborted) {
+        t.text ||= "Stopped.";
+        return;
+      }
       t.text ||= "I couldn't connect. Try again or choose a shortcut.";
     } finally {
+      controller = undefined;
       busy = false;
       end();
     }
@@ -232,6 +270,7 @@
       }
       if (r.id) await refresh();
       turns.push({
+        key: crypto.randomUUID(),
         q: "",
         text: r.cancelled
           ? "Cancelled. Nothing changed."
@@ -259,11 +298,17 @@
   class="orb"
   aria-label="Open FoodConnect assistant"
   onclick={() => {
+    markdown ??= import("svelte-streamdown");
     dialog.showModal();
     end(true);
   }}
 >
-  <Sparkles />
+  <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M16 0C18 11 21 14 32 16C21 18 18 21 16 32C14 21 11 18 0 16C11 14 14 11 16 0Z"
+    />
+  </svg>
 </button>
 <dialog
   bind:this={dialog}
@@ -272,12 +317,7 @@
   style:--vh={height + "px"}
 >
   <div class="top">
-    <span class="avatar"><Sparkles /></span>
-    <div>
-      <b>FoodConnect</b><small>
-        {s.chat ? "AI assistant" : "Food guide"}{s.sim ? " · Simulation" : ""}
-      </small>
-    </div>
+    <h2>FoodAssist</h2>
     <button type="button" aria-label="Close assistant" onclick={() => dialog.close()}><X /></button>
   </div>
   <div
@@ -289,49 +329,8 @@
         <h2>Hi, {s.me?.name}</h2>
         <p>{ngo ? "Looking for food to collect?" : "What would you like to share?"}</p>
       </div>{/if}
-    {#each turns as t, i}
-      {#if t.q}<div class="bubble">
-          {t.q}<button
-            title="Edit"
-            aria-label="Edit"
-            onclick={() => {
-              text = t.q;
-              input.focus();
-            }}
-          >
-            <Edit />
-          </button>
-        </div>{/if}
-      <div class="reply">
-        {#each t.text.split("**") as part, j}{#if j % 2}<b>
-              {part}
-            </b>{:else}{part}{/if}{/each}{#if !t.text && busy}Thinking…{/if}
-      </div>
-      {#each t.ids as id}
-        {@const m = s.meals.find((m) => m.id === id)}
-        {#if m}<div class="result">
-            <b><Soup /> {m.title}</b><small>{m.qty} · {m.author}</small><small>
-              <Clock />
-              {new Date(m.collected || m.expires).toLocaleString()}
-            </small>
-            <div class="actions">
-              <button class="link" onclick={() => view(m)}>View listing ↗</button>
-              {#if ngo && !m.collected}<Button
-                  size="sm"
-                  disabled={busy || !!review}
-                  onclick={() => prepare(m.ngo ? "collect" : "claim", id)}
-                >
-                  {m.ngo ? "Mark collected" : "Claim"}
-                </Button>{:else if ngo && m.feedback === null}<a
-                  class="link"
-                  href={"/donations/feedback/" + id + "/"}
-                >
-                  Give feedback
-                </a>{/if}
-            </div>
-          </div>
-        {:else}<small>This listing has changed.</small>{/if}
-      {/each}
+    {#each turns as t, i (t.key)}
+      {#if t.q}<div class="bubble">{t.q}</div>{/if}
       {#if t.ids.length}<details>
           <summary>
             <Book /> Used {t.ids.length}
@@ -345,6 +344,47 @@
                 {m.title} · {m.qty} ↗<span class="sr-only">opens in new tab</span>
               </a>{/if}{/each}
         </details>{/if}
+
+      <div class="reply">
+        {#if t.text}{#await markdown}{t.text}{:then module}{#if module}<module.Streamdown
+                content={t.text}
+                allowedLinkPrefixes={[]}
+                allowedImagePrefixes={[]}
+                lineNumbers
+              />{/if}{:catch}{t.text}{/await}{:else if busy}Thinking…{/if}
+      </div>
+      {#if t.intent === "options"}<div class="options">
+          {#each prompts as option}<button disabled={busy || !!review} onclick={() => ask(option)}>
+              {option}<span>→</span>
+            </button>{/each}
+        </div>{/if}
+      {#if t.ids.length}<ListingRow ids={t.ids}>
+          {#snippet card(id: number)}
+            {@const m = s.meals.find((m) => m.id === id)}
+            {#if m}<div class="result">
+                <b><Soup /> {m.title}</b><small>{m.qty} · {m.author}</small><small>
+                  <Clock />
+                  {deadline(m.collected || m.expires, !!m.collected)}
+                </small>
+                <div class="actions">
+                  <button class="link" onclick={() => view(m)}>View listing ↗</button>
+                  {#if ngo && !m.collected}<Button
+                      size="sm"
+                      disabled={busy || !!review}
+                      onclick={() => prepare(m.ngo ? "collect" : "claim", id)}
+                    >
+                      {m.ngo ? "Mark collected" : "Claim"}
+                    </Button>{:else if ngo && m.feedback === null}<a
+                      class="link"
+                      href={"/donations/feedback/" + id + "/"}
+                    >
+                      Give feedback
+                    </a>{/if}
+                </div>
+              </div>
+            {:else}<small>This listing has changed.</small>{/if}
+          {/snippet}
+        </ListingRow>{/if}
       {#if t.intent === "impact"}<a class="link" href="/analytics/report/">View impact ↗</a>{/if}
       {#if t.intent === "capacity" && i === turns.length - 1}<Input
           type="number"
@@ -352,30 +392,12 @@
           aria-label="Serving capacity"
           bind:value={capacity}
         /><Button onclick={() => ask("Find a pickup")}>Find matches</Button>{/if}
-      {#if t.q && t.text}<div class="toolsline">
-          <button
-            title="Copy"
-            aria-label="Copy"
-            onclick={async () => {
-              await navigator.clipboard.writeText(t.text);
-              copied = i;
-              setTimeout(() => (copied = -1), 2000);
-            }}
-          >
-            {#if copied === i}<Check />{:else}<Copy />{/if}
-          </button>
-          {#each [1, -1] as v}<button
-              title={v === 1 ? "Good response" : "Bad response"}
-              aria-label={v === 1 ? "Good response" : "Bad response"}
-              aria-pressed={t.vote === v}
-              onclick={() => (t.vote = t.vote === v ? 0 : v)}
-            >
-              {#if v === 1}<Up />{:else}<Bad />{/if}
-            </button>{/each}
-          <button aria-label="Retry" title="Retry" onclick={() => ask(t.q)}><Retry /></button>
-        </div>{/if}
+      {#if t.q && t.text && (!busy || i < turns.length - 1)}<ReplyActions
+          turn={t}
+          csrf={s.csrf}
+        />{/if}
     {/each}
-    {#if draft}
+    {#if draft && !suspended}
       <form
         class="result"
         onsubmit={(e) => {
@@ -449,6 +471,15 @@
     </button>{/if}
   <div class="dock">
     <div class="suggestions">
+      {#if draft && suspended}<Button
+          disabled={busy}
+          onclick={() => {
+            suspended = false;
+            end(true);
+          }}
+        >
+          Resume draft
+        </Button>{/if}
       {#each prompts as q}<Button
           variant="outline"
           size="sm"
@@ -470,26 +501,69 @@
         rows="1"
         bind:value={text}
         maxlength="1000"
-        placeholder="Ask FoodConnect…"
-        aria-label="Ask FoodConnect"
+        placeholder="Ask FoodAssist…"
+        aria-label="Ask FoodAssist"
         onkeydown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             ask(text);
           }
-        }}></textarea><Button
-        type="submit"
-        aria-label="Send message"
-        disabled={busy || !!review || !text.trim()}
-      >
-        <Send />
-      </Button>
+        }}></textarea>{#if busy && controller}<Button
+          aria-label="Stop response"
+          onclick={() => controller?.abort()}
+        >
+          <Stop />
+        </Button>{:else}<Button
+          type="submit"
+          aria-label="Send message"
+          disabled={busy || !!review || !text.trim()}
+        >
+          <Send />
+        </Button>{/if}
     </form>
     {#if s.chat}<small>OpenAI stores messages. Omit personal details.</small>{/if}
   </div>
 </dialog>
 
 <style>
+  .top h2 {
+    font-size: 21px;
+    letter-spacing: -0.035em;
+  }
+  .options {
+    display: grid;
+    gap: 5px;
+  }
+  .options button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    color: var(--green);
+    background: #f4f7f5;
+    border-radius: 12px;
+    font-weight: 550;
+  }
+  .reply :global(ul) {
+    list-style: disc;
+    padding-left: 20px;
+  }
+  .reply :global(ol) {
+    list-style: decimal;
+    padding-left: 20px;
+  }
+  .reply :global(p) {
+    color: inherit;
+    margin: 0;
+  }
+  .reply :global(pre) {
+    overflow: auto;
+  }
+  .composer:has(textarea:focus-visible) {
+    outline: 2px solid #146845;
+    outline-offset: 2px;
+  }
+
   .result :global(.cn-button-variant-outline) {
     color: #085239;
     background: #eff6f2;
@@ -523,7 +597,6 @@
   }
   .top,
   .composer,
-  .toolsline,
   .suggestions,
   .bubble {
     display: flex;
@@ -532,10 +605,11 @@
   }
   .top {
     padding: 16px 18px;
-    background: linear-gradient(130deg, #e1f6ec, #f7faf9);
+    background: var(--green);
+    color: white;
     border-bottom: 1px solid #deebe5;
   }
-  .avatar,
+
   .top button,
   .latest {
     display: grid;
@@ -546,14 +620,11 @@
     background: white;
     color: var(--green);
   }
-  .avatar {
-    color: white;
-    background: var(--green);
-    font-size: 19px;
-  }
+
   .top button {
     margin-left: auto;
-    color: #23342f;
+    color: white;
+    background: #ffffff1a;
   }
   .thread {
     overflow-y: auto;
@@ -575,14 +646,13 @@
     width: fit-content;
     max-width: 88%;
     padding: 11px 15px;
-    background: #e8f4ed;
+    background: #f0f1f3;
+    white-space: pre-wrap;
     border-radius: 20px 20px 5px 20px;
   }
-  .bubble button {
-    font-size: 12px;
-  }
+
   .reply {
-    white-space: pre-wrap;
+    margin: 10px 0;
     line-height: 1.55;
   }
   .result {
@@ -602,8 +672,7 @@
   .result .actions {
     justify-content: space-between;
   }
-  details,
-  .toolsline {
+  details {
     font-size: 13px;
     color: #50645b;
     margin-top: 10px;
@@ -612,15 +681,7 @@
     display: block;
     padding: 5px 0;
   }
-  .toolsline button {
-    width: 30px;
-    height: 32px;
-  }
-  button[aria-pressed="true"] {
-    background: #d1eddb;
-    color: #075539;
-    border-radius: 10px;
-  }
+
   .latest {
     position: absolute;
     bottom: 158px;
@@ -654,16 +715,18 @@
     flex: none;
   }
   .composer {
-    border: 1px solid #c9d6d0;
+    border: 0;
     border-radius: 22px;
     padding: 8px;
-    background: #fafbfa;
+    background: #f1f3f4;
   }
   .composer:focus-within {
-    box-shadow: 0 0 0 3px #00683f19;
-    border-color: var(--green);
+    background: #e8f1ec;
   }
   textarea {
+    border: none;
+    background: transparent;
+    box-shadow: none;
     field-sizing: content;
     min-height: 28px;
     max-height: 110px;

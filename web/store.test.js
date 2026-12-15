@@ -120,3 +120,22 @@ test("chat approval is scoped, replay safe and cancellable", async () => {
   call({ approval: b.approval, answer: "no" });
   assert.throws(() => call({ approval: b.approval, answer: "yes" }));
 });
+test("reply ratings remain scoped and separate from food surveys", async () => {
+  const { rateReply } = await import("./src/lib/server/store.js");
+  const actor = fixture(),
+    d = actor("donor1");
+  const fields = {
+    turn: "abcd1234-1234-1234-1234-123456789012",
+    vote: "-1",
+    reason: "Other",
+    comment: "Wrong match",
+  };
+  const get = (k) => fields[k];
+  rateReply(d, get);
+  assert.throws(() => rateReply(actor("ngo2"), get));
+  fields.vote = "0";
+  rateReply(actor("ngo1"), get);
+  assert.equal(d.db.one("select count(*) n from chat_feedback").n, 1);
+  rateReply(d, get);
+  assert.equal(d.db.one("select count(*) n from chat_feedback").n, 0);
+});

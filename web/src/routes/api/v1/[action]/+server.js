@@ -1,7 +1,17 @@
 import { approval, publish } from "$lib/server/confirm.js";
 import { chat, forget } from "$lib/server/ai.js";
 import { json, error } from "@sveltejs/kit";
-import { snapshot, seed, bus, transition, hash, check, token, demoPass } from "$lib/server/store";
+import {
+  rateReply,
+  snapshot,
+  seed,
+  bus,
+  transition,
+  hash,
+  check,
+  token,
+  demoPass,
+} from "$lib/server/store";
 import { recommend } from "$lib/server/assistant";
 export function GET({ locals: l, params, url }) {
   const id = Number(url.searchParams.get("id"));
@@ -133,6 +143,9 @@ export async function POST({ request, locals: l, params: { action }, cookies }) 
     }
     case "approval":
       return json(approval(l, cookies.get(key), get));
+    case "chat-feedback":
+      rateReply(l, get);
+      return json({ ok: true });
     case "chat":
       try {
         return await chat(l, f, cookies.get(key), snapshot(l).meals, request.signal);

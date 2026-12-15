@@ -33,7 +33,7 @@ const base = process.env.TEST_URL || "http://127.0.0.1:8187";
     await p.waitForURL("**/donations/ngo/");
     if (process.env.TEST_AI) {
       await p.getByLabel("Open FoodConnect assistant").click();
-      await p.fill('[aria-label="Ask FoodConnect"]', "What pickup do you recommend?");
+      await p.fill('[aria-label="Ask FoodAssist"]', "What pickup do you recommend?");
       await p.click('[aria-label="Send message"]');
       await p.locator(".messenger").getByText(/View listing/).first().waitFor({ timeout: 30000 });
       await p.locator(".messenger").getByText(/View listing/).first().click();

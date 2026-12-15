@@ -22,6 +22,7 @@ function open(path) {
   db.exec(`pragma foreign_keys=on;
 create table if not exists users(id integer primary key autoincrement,name text unique collate nocase,role text,pass text,phone text,address text,verified integer,banned integer default 0,doc blob);
 create table if not exists meals(id integer primary key autoincrement,title text,qty text,expires integer,address text,donor integer references users,ngo integer references users,collected integer,feedback integer,created integer,photo blob);
+create table if not exists chat_feedback(uid integer references users on delete cascade,turn text,vote integer,reason text,comment text,updated integer,primary key(uid,turn));
 create index if not exists expiry on meals(expires);
 create table if not exists sessions(key text primary key,uid integer references users on delete cascade,until integer);`);
   return {
@@ -216,4 +217,31 @@ export function transition({ db, me }, action, id, answer) {
       me.id
     );
   if (!result?.changes) error(409, "This pickup has changed. Please check the updated list.");
+}
+
+export function rateReply({ me, db }, get) {
+  if (!me || !(me.role === "Donor" || (me.role === "NGO" && me.verified))) error(403);
+  const turn = get("turn"),
+    vote = get("vote"),
+    reason = get("reason"),
+    comment = get("comment");
+  if (
+    !/^[a-f0-9-]{36}$/i.test(turn) ||
+    !["0", "1", "-1"].includes(vote) ||
+    comment.length > 500 ||
+    (vote === "-1" &&
+      !["Incorrect information", "Wrong listing", "Not helpful", "Other"].includes(reason))
+  )
+    error(400, "Invalid feedback.");
+  if (vote === "0") db.run("delete from chat_feedback where uid=? and turn=?", me.id, turn);
+  else
+    db.run(
+      "insert or replace into chat_feedback values(?,?,?,?,?,?)",
+      me.id,
+      turn,
+      Number(vote),
+      vote === "-1" ? reason : "",
+      vote === "-1" ? comment : "",
+      Date.now()
+    );
 }

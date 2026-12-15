@@ -701,9 +701,8 @@ main > h1 {
   aspect-ratio: 1;
   border-radius: 50%;
   color: white;
-  background: linear-gradient(145deg, #09996a, #005339);
+  background: var(--green);
   box-shadow:
-    0 0 0 3px #ffffffed,
     0 6px 20px #00472f38;
   z-index: 7;
   display: grid;
