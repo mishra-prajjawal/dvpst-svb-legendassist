@@ -9,7 +9,16 @@ from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 from accounts import views as accounts_views
 
+from django.http import HttpResponse
+from django.db import connection
+
+def health(request):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return HttpResponse("ok")
+
 urlpatterns = [
+    path("health/", health),
     path("admin/", admin.site.urls),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

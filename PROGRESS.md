@@ -116,3 +116,11 @@
 - [x] Dockerized the application (Dockerfile + docker-compose.yml)
 - [x] Enabled SQLite Write-Ahead Logging (WAL) and 15s busy_timeout in apps.py
 - [x] Implemented BannedUserMiddleware to instantly terminate session of banned accounts
+
+## 2026-12-15 · FoodConnect pivot
+
+Earlier checkboxes describe upstream history. Source 3fcdaa2 imported at 23502a1. New branch retains FoodConnect registration and Aiven MySQL requirements. See docs/render.md for the release checklist.
+
+Local Python 3.14, Django 5.2, SQLite. All 41 Django tests passed in 96.419 seconds including anonymous event denial and recipient isolation. Chromium with axe reported zero findings and no horizontal overflow on home, login, NGO signup, documentation and 404 at 390 and 1440 pixels. No manual accessibility certification. The browser check writes only homepage captures under /tmp.
+
+Docker build and isolated MySQL download canceled for disk cleanup. Clean Docker, MySQL race and migration rehearsal, private storage, authenticated browser coverage, dependency review, full lint/type checks, Lighthouse, constrained load and baseline comparison remain open. The short SQLite test timings cannot establish production capacity. No live data or deployment touched. Release blocked until verified.

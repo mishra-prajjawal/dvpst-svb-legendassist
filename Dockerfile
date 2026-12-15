@@ -2,7 +2,7 @@
 FROM node:20-slim AS frontend-builder
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm install
+RUN npm ci
 COPY tailwind.config.js ./
 COPY src/ ./src/
 RUN npm run build:css
@@ -28,7 +28,9 @@ COPY --from=frontend-builder /app/src/ ./src/
 COPY docs/ ./docs/
 
 # Collect static files for WhiteNoise production serving
+ENV DJANGO_SETTINGS_MODULE=foodconnect.build
 RUN python src/manage.py collectstatic --noinput
+ENV DJANGO_SETTINGS_MODULE=foodconnect.settings
 
 # Expose server port
 EXPOSE 8000
@@ -36,7 +38,5 @@ EXPOSE 8000
 # Set environment defaults
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8000
-ENV DATABASE_URL="sqlite:///db.sqlite3"
-
-# Entrypoint script that runs migrations, seeds demo accounts, and boots Gunicorn
-CMD ["sh", "-c", "python src/manage.py migrate && python src/manage.py seed_data && gunicorn --bind 0.0.0.0:8000 --worker-class gthread --threads 20 --chdir src foodconnect.wsgi:application"]
+ENV FOODCONNECT_PRODUCTION=true
+CMD ["sh", "-c", "python src/manage.py migrate --noinput && exec uvicorn foodconnect.asgi:application --app-dir src --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: foodconnect
+    runtime: docker
+    numInstances: 1
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/
+    envVars:
+      - key: FOODCONNECT_PRODUCTION
+        value: "true"
+      - key: MYSQL_CA
+        value: /etc/secrets/ca.pem
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: MEDIA_BUCKET
+        sync: false
+      - key: MEDIA_ENDPOINT
+        sync: false
+      - key: MEDIA_ACCESS_KEY
+        sync: false
+      - key: MEDIA_SECRET_KEY
+        sync: false
+      - key: MEDIA_REGION
+        sync: false

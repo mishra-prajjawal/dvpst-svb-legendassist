@@ -36,10 +36,11 @@ def claim_donation(donation_id, ngo_user):
         donation.claimed_by = ngo_user
         donation.save()
 
-    # Emit signal outside of the transaction block
+
     donation_claimed.send(sender=Donation, donation=donation, ngo=ngo_user)
     return donation
 
+@transaction.atomic
 def confirm_collection(donation_id, ngo_user):
     """
     Confirms collection/pickup of a claimed food donation.
@@ -68,7 +69,7 @@ def confirm_collection(donation_id, ngo_user):
         donation.collected_at = timezone.now()
         donation.save()
 
-    # Emit signal outside of the transaction block
+
     donation_collected.send(sender=Donation, donation=donation, ngo=ngo_user)
     return donation
 

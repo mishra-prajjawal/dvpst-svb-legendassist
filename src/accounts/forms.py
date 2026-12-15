@@ -58,3 +58,18 @@ class FoodConnectRegistrationForm(UserCreationForm):
             self.add_error('verification_document', 'NGO registration requires uploading a verification document.')
         
         return cleaned_data
+
+    def clean_verification_document(self):
+        document = self.cleaned_data.get("verification_document")
+        if document:
+            if self.cleaned_data.get("role") != UserRole.NGO:
+                raise forms.ValidationError("Only NGOs submit documents.")
+            if document.size > 5 * 1024 * 1024:
+                raise forms.ValidationError("Choose a document under 5 MB.")
+            from django.conf import settings
+            if settings.PRODUCTION:
+                header = document.read(8)
+                document.seek(0)
+                if not header.startswith((b"%PDF-", b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+                    raise forms.ValidationError("Choose a PDF, JPEG or PNG document.")
+        return document

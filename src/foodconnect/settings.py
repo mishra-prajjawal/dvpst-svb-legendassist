@@ -129,3 +129,36 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+PRODUCTION = env.bool("FOODCONNECT_PRODUCTION", default=False)
+if PRODUCTION:
+    from django.core.exceptions import ImproperlyConfigured
+
+    DEBUG = False
+    SECRET_KEY = env.str("SECRET_KEY")
+    ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
+    if not SECRET_KEY or "*" in ALLOWED_HOSTS or DATABASES["default"]["ENGINE"] != "django.db.backends.mysql":
+        raise ImproperlyConfigured("Production requires a secret, explicit hosts and MySQL")
+    DATABASES["default"]["OPTIONS"] = {"ssl": {"ca": env.str("MYSQL_CA")}, "ssl_mode": "VERIFY_IDENTITY"}
+    CSRF_TRUSTED_ORIGINS = ["https://" + host for host in ALLOWED_HOSTS]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+    STORAGES = {
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": env.str("MEDIA_BUCKET"),
+                "endpoint_url": env.str("MEDIA_ENDPOINT"),
+                "access_key": env.str("MEDIA_ACCESS_KEY"),
+                "secret_key": env.str("MEDIA_SECRET_KEY"),
+                "region_name": env.str("MEDIA_REGION"),
+                "file_overwrite": False,
+                "querystring_auth": True,
+                "querystring_expire": 120,
+                "signature_version": "s3v4",
+            },
+        },
+    }

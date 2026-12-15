@@ -1,3 +1,4 @@
+from django.core.management.base import CommandError
 import datetime
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
@@ -11,6 +12,9 @@ class Command(BaseCommand):
     help = 'Seeds the database with test data for FoodConnect development'
 
     def handle(self, *args, **options):
+        from django.conf import settings
+        if settings.PRODUCTION:
+            raise CommandError("Demo fixtures disabled")
         self.stdout.write('Clearing existing data...')
         
         # Order matters due to ForeignKey dependencies
