@@ -1,3 +1,35 @@
+## Messenger release
+
+- [x] Responsive messenger, scoped confirmations, source previews and exact listing navigation.
+- [x] Verified forwarded login, AI chat and listing focus in Chromium. Local Docker results below use 0.15 CPU and 512 MiB. The last line is peak cgroup memory in bytes.
+
+~~~text
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 576.402471
+svelte-check found 0 errors and 0 warnings
+Login []
+Admin []
+NGO []
+Donor []
+Impact []
+Four interactive sessions passed
+donor1 confirmed, session preserved
+ngo1 confirmed, session preserved
+Full lifecycle 10 p50 103 p95 186 max 186 ms
+4 concurrent, 154 req/s 32 p50 6 p95 88 max 88 ms
+8 concurrent, 158 req/s 64 p50 18 p95 101 max 181 ms
+16 concurrent, 130 req/s 128 p50 99 p95 179 max 301 ms
+32 concurrent, 159 req/s 256 p50 121 p95 309 max 1263 ms
+64 concurrent, 224 req/s 512 p50 198 p95 407 max 1889 ms
+261136384
+~~~
+
 # Node and SvelteKit release
 
 The active preview uses Node 24 and SvelteKit. Earlier Django milestones below describe the preserved checkpoint.

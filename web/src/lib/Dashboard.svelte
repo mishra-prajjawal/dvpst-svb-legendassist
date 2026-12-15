@@ -78,26 +78,32 @@
         m.title.toLowerCase().includes(query.toLowerCase())
     )
   );
-  let ai = $state(false),
-    selected = $state(0),
-    thinking = $state(false),
-    more = $state(false),
-    capacity = $state<number>(),
-    skip = $state<number[]>([]),
-    answer = $state("");
-  let pick = $derived(feed.find((m) => m.id === selected));
-  let assistant = $state(false);
-  function jump(value: string) {
-    assistant = false;
-    if (value === "post") {
-      location.assign("/donations/post/");
-      return;
-    }
+  import { tick } from "svelte";
+  let target = $state(0);
+  async function jump(value: string, id = 0) {
     tab = value;
     query = "";
-    page = 0;
     urgent = false;
+    page = 0;
+    target = id;
+    await tick();
+    if (id) {
+      const index = visible.findIndex((m) => m.id === id);
+      if (index < 0) {
+        message = "That listing is no longer available.";
+        return;
+      }
+      page = Math.floor(index / 12);
+      await tick();
+      const el = document.getElementById("meal-" + id);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "center" });
+    }
   }
+  onMount(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.has("meal")) jump(q.get("tab") || "0", Number(q.get("meal")));
+  });
   function modal(node: HTMLDialogElement) {
     node.showModal();
   }
@@ -106,28 +112,6 @@
     const t = setInterval(() => (now = Date.now()), 10000);
     return () => clearInterval(t);
   });
-  async function choose(next = false) {
-    if (next && pick) skip.push(pick.id);
-    else skip = [];
-    thinking = true;
-    more = false;
-    answer = "";
-    try {
-      const result = await post("recommend", s.csrf, {
-        capacity: String(capacity || 0),
-        skip: skip.join(","),
-      });
-      selected = result.id;
-      ai = result.ai;
-      answer = selected
-        ? "That pickup has just changed. Try again."
-        : "No more matching pickups. Try another capacity.";
-    } catch {
-      answer = "Unable to check right now. Please try again.";
-    } finally {
-      thinking = false;
-    }
-  }
   async function act(action: string, id: number, answer = "") {
     if (busy) return;
     if (["reject", "ban"].includes(action) && !confirm("Confirm account change?")) return;
@@ -138,7 +122,7 @@
       await refresh();
       if (action === "claim") {
         tab = "1";
-        assistant = false;
+
         message = "Claim confirmed. Your pickup details are ready.";
       } else if (action === "collect") {
         tab = "2";
@@ -185,96 +169,7 @@
       </div>{/each}
   </div>
 {/if}
-{#if !ngo || s.me?.verified}
-  <button
-    class="orb"
-    title="Ask FoodConnect"
-    aria-label="Open FoodConnect assistant"
-    aria-haspopup="dialog"
-    onclick={() => (assistant = true)}
-  >
-    <Sparkles />
-  </button>
-  {#if assistant}
-    <dialog
-      class="guide"
-      use:modal
-      onclose={() => (assistant = false)}
-      aria-labelledby="guide-title"
-    >
-      <div class="row">
-        <h2 id="guide-title"><Sparkles />FoodConnect</h2>
-        <button aria-label="Close assistant" onclick={() => (assistant = false)}><X /></button>
-      </div>
-      <p>
-        {ngo
-          ? "I can help you choose a pickup, find your claims or review past collections."
-          : admin
-            ? "Review NGO documents before approving an account. You can also manage users and inspect donations."
-            : "Post food with a quantity and pickup deadline. Track claimed items in Listings and collected meals in History."}
-      </p>
-      <div class="actions">
-        {#if !admin && !ngo}<Button href="/donations/post/">Post donation</Button>{/if}
-        {#each labels as label, i}<button class="chip" onclick={() => jump(String(i))}>
-            {label}
-          </button>{/each}
-      </div>
-      {#if s.chat}<Chat csrf={s.csrf} {capacity} role={s.me?.role || ""} navigate={jump} />{/if}
-      {#if ngo}<div class="conversation">
-          <p>How many servings can you collect? Leave this blank if you're flexible.</p>
-          <form
-            class="row"
-            onsubmit={(e) => {
-              e.preventDefault();
-              choose();
-            }}
-          >
-            <Input
-              type="number"
-              min="1"
-              placeholder="Servings"
-              aria-label="Serving capacity"
-              bind:value={capacity}
-            /><Button type="submit" disabled={thinking}>
-              {thinking ? "Checking…" : "Find a pickup"}
-            </Button>
-          </form>
-          {#if pick}<p>
-              I'd suggest <b>{pick.title}</b>. There are {pick.qty} and {minutes(pick)} minutes left for
-              pickup.
-            </p>
-            <small>{ai ? "OpenAI Decisions" : "Rule-based suggestion"}</small>
-            {#if more}<p>
-                {ai
-                  ? "This choice weighs the pickup window and serving count."
-                  : "It has the earliest deadline among your remaining matches."} Check whether you can
-                reach {pick.address} before committing.
-              </p>{/if}
-            <div class="actions">
-              <button class="link" onclick={() => (more = !more)}>Why this one?</button><button
-                class="link"
-                disabled={thinking}
-                onclick={() => choose(true)}
-              >
-                Show another
-              </button>
-              <Button
-                onclick={() => {
-                  tab = "0";
-                  urgent = false;
-                  page = 0;
-                  query = pick?.title || "";
-                  assistant = false;
-                }}
-              >
-                View pickup
-              </Button>
-            </div>
-          {:else if answer}<p>{answer}</p>{/if}
-        </div>{/if}
-    </dialog>
-  {/if}
-{/if}
+{#if (ngo && s.me?.verified) || s.me?.role === "Donor"}<Chat {s} {jump} {refresh} />{/if}
 {#if message}<p class="notice" role="status">{message}</p>{/if}
 <Tabs
   bind:value={tab}
@@ -354,7 +249,13 @@
         {:else}
           <div class="cards">
             {#each visible.slice(page * 12, page * 12 + 12) as m (m.id)}
-              <article class="panel meal" class:soon={!m.ngo && minutes(m) <= 60 && minutes(m) > 0}>
+              <article
+                tabindex="-1"
+                id={"meal-" + m.id}
+                style:outline={target === m.id ? "3px solid var(--green)" : undefined}
+                class="panel meal"
+                class:soon={!m.ngo && minutes(m) <= 60 && minutes(m) > 0}
+              >
                 <div class="row">
                   <span class="tile"><Soup /></span><span class="badge">
                     <Clock3 />{m.collected

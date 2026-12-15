@@ -35,8 +35,8 @@ const base = process.env.TEST_URL || "http://127.0.0.1:8187";
       await p.getByLabel("Open FoodConnect assistant").click();
       await p.fill('[aria-label="Ask FoodConnect"]', "What pickup do you recommend?");
       await p.click('[aria-label="Send message"]');
-      await p.getByText("View available food").waitFor({ timeout: 30000 });
-      await p.getByText("View available food").click();
+      await p.locator(".messenger").getByText(/View listing/).first().waitFor({ timeout: 30000 });
+      await p.locator(".messenger").getByText(/View listing/).first().click();
       console.log("Streaming navigation passed");
     }
     await p.getByText("Exit demo").click();

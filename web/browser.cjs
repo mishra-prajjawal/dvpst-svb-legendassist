@@ -54,7 +54,7 @@ const base = process.env.TEST_URL || "http://127.0.0.1:8190";
     await p.getByLabel("Open FoodConnect assistant").waitFor();
     await n.getByLabel("Open FoodConnect assistant").click();
     await n.getByText("Find a pickup").click();
-    await n.getByText("Rule-based suggestion").waitFor();
+    await n.locator(".messenger .result").first().waitFor();
     await n.getByLabel("Close assistant").click();
     await d.getByText("Post donation").click();
     await d.fill("[name=title]", "Preview pasta");

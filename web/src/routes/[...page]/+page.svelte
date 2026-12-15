@@ -29,8 +29,13 @@
       if (!r.ok) throw Error();
       const next = await r.json();
       if (n !== rev) return;
+      if(typeof next.sim!=="boolean"||!("me" in next))throw Error()
       if (next.me?.id !== s.me?.id || next.sim !== s.sim) {
-        location.reload();
+        const check=await fetch("/api/v1/state",{cache:"no-store",credentials:"same-origin"})
+        if(!check.ok||n!==rev)return
+        const current=await check.json()
+        if(n!==rev||current.sim!==next.sim||current.me?.id!==next.me?.id)return
+        location.replace(current.me?"/dashboard/":"/login/");
         return;
       }
       s = { ...s, ...next };

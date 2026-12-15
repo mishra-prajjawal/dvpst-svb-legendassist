@@ -98,3 +98,25 @@ test("chat keeps available food out of active claims and history", async () => {
   );
   assert.deepEqual(pickupFacts(meals, "history", 0, true), { collectedCount: 1 });
 });
+test("chat approval is scoped, replay safe and cancellable", async () => {
+  const { approval } = await import("./src/lib/server/confirm.js");
+  const actor = fixture(),
+    d = actor("donor1");
+  const call = (fields, sid = "a", l = d) => approval(l, sid, (k) => fields[k] || "");
+  const fields = {
+    kind: "post",
+    title: "Soup",
+    qty: "20 servings",
+    expires: String(Date.now() + 60000),
+  };
+  const a = call(fields);
+  const yes = { approval: a.approval, answer: "yes" };
+  assert.throws(() => call(yes, "b"));
+  assert.throws(() => call(fields, "c", actor("ngo1")));
+  const result = call(yes);
+  assert.deepEqual(call(yes), result);
+  assert.equal(d.db.one("select count(*) n from meals").n, 41);
+  const b = call(fields);
+  call({ approval: b.approval, answer: "no" });
+  assert.throws(() => call({ approval: b.approval, answer: "yes" }));
+});

@@ -1,3 +1,4 @@
+import { approval, publish } from "$lib/server/confirm.js";
 import { chat, forget } from "$lib/server/ai.js";
 import { json, error } from "@sveltejs/kit";
 import { snapshot, seed, bus, transition, hash, check, token, demoPass } from "$lib/server/store";
@@ -127,29 +128,11 @@ export async function POST({ request, locals: l, params: { action }, cookies }) 
       if (me?.role !== "Donor") error(403);
       const expires = Number(get("expires"));
       const photo = sim ? null : await file(f.get("photo"));
-      if (
-        get("title").length > 120 ||
-        get("address").length > 400 ||
-        !get("title") ||
-        !/^\d{1,6}( servings?| meals?| portions?| kg| packets?)?$/i.test(get("qty")) ||
-        !parseInt(get("qty")) ||
-        !get("address") ||
-        !Number.isSafeInteger(expires) ||
-        expires <= Date.now()
-      )
-        error(400, "Enter food, positive quantity, a future expiry and pickup address.");
-      db.run(
-        "insert into meals(title,qty,expires,address,donor,created,photo) values(?,?,?,?,?,?,?)",
-        get("title"),
-        get("qty"),
-        expires,
-        get("address"),
-        me.id,
-        Date.now(),
-        photo
-      );
+      publish(l, { title: get("title"), qty: get("qty"), address: get("address"), expires }, photo);
       break;
     }
+    case "approval":
+      return json(approval(l, cookies.get(key), get));
     case "chat":
       try {
         return await chat(l, f, cookies.get(key), snapshot(l).meals, request.signal);
