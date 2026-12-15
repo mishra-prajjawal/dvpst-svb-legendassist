@@ -1,4 +1,5 @@
-import re
+from django.db.models import Sum
+from django.core.paginator import Paginator
 import os
 from django.conf import settings
 from django.http import Http404
@@ -22,16 +23,10 @@ def home(request):
     total_users_count = User.objects.exclude(role=UserRole.ADMIN).count()
     
     collected_donations = Donation.objects.filter(status=DonationStatus.COLLECTED)
-    total_servings = 0
-    for d in collected_donations:
-        match = re.search(r'\d+', d.quantity)
-        if match:
-            total_servings += int(match.group())
-        else:
-            total_servings += 10 # Default fallback
-
+    total_servings = collected_donations.aggregate(total=Sum("servings", default=0))["total"]
     context = {
         'leaderboard': leaderboard,
+        'steps': [('Post a meal', 'List the food, quantity and pickup window.'), ('Match with an NGO', 'A verified organization claims the food and contacts you.'), ('Confirm pickup', 'The recipient records collection and shares feedback.')],
         'metrics': {
             'total_servings': total_servings,
             'active_rescuers': total_users_count,
@@ -75,18 +70,11 @@ def admin_panel(request):
 
     # Compute total servings rescued (database-agnostic string parsing in Python)
     collected_donations = Donation.objects.filter(status=DonationStatus.COLLECTED)
-    total_servings = 0
-    for d in collected_donations:
-        match = re.search(r'\d+', d.quantity)
-        if match:
-            total_servings += int(match.group())
-        else:
-            total_servings += 10 # Default fallback
-
+    total_servings = collected_donations.aggregate(total=Sum("servings", default=0))["total"]
     context = {
-        'pending_ngos': pending_ngos,
-        'users': users,
-        'donations': donations,
+        'pending_ngos': Paginator(pending_ngos, 25).get_page(request.GET.get('pending_ngos')),
+        'users': Paginator(users, 25).get_page(request.GET.get('users')),
+        'donations': Paginator(donations, 25).get_page(request.GET.get('donations')),
         'q': q,
         'metrics': {
             'total_users': total_users,

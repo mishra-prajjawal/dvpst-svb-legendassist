@@ -58,13 +58,13 @@
   <!-- Tabs Navigation -->
   <div class="flex border-b border-gray-200" id="tabs">
     <button onclick="switchTab('queue')" id="tab-queue" class="px-6 py-3 border-b-2 border-brand-green text-sm font-bold text-brand-green transition focus:outline-none">
-      NGO Verification Queue ({{ pending_ngos|length }})
+      NGO Verification Queue ({{ pending_ngos.paginator.count }})
     </button>
     <button onclick="switchTab('users')" id="tab-users" class="px-6 py-3 border-b-2 border-transparent text-sm font-semibold text-gray-500 hover:text-gray-700 transition focus:outline-none">
       User Management Directory
     </button>
     <button onclick="switchTab('donations')" id="tab-donations" class="px-6 py-3 border-b-2 border-transparent text-sm font-semibold text-gray-500 hover:text-gray-700 transition focus:outline-none">
-      Donations Monitor ({{ donations|length }})
+      Donations Monitor ({{ donations.paginator.count }})
     </button>
   </div>
 
@@ -129,7 +129,14 @@
                 </tr>
               {% endfor %}
             </tbody>
-          </table>
+          </table>{% with page=pending_ngos %}{% if page.has_other_pages %}
+<nav class="flex gap-4 py-4 justify-center">
+{% if page.has_previous %}<a href="{% querystring pending_ngos=page.previous_page_number %}">Previous</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="{% querystring pending_ngos=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endwith %}
         </div>
       {% else %}
         <div class="text-center py-10 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-100 rounded-3xl">
@@ -207,7 +214,14 @@
                 </tr>
               {% endfor %}
             </tbody>
-          </table>
+          </table>{% with page=users %}{% if page.has_other_pages %}
+<nav class="flex gap-4 py-4 justify-center">
+{% if page.has_previous %}<a href="{% querystring users=page.previous_page_number %}">Previous</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="{% querystring users=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endwith %}
         </div>
       {% else %}
         <div class="text-center py-10 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-100 rounded-3xl">
@@ -275,7 +289,14 @@
                 </tr>
               {% endfor %}
             </tbody>
-          </table>
+          </table>{% with page=donations %}{% if page.has_other_pages %}
+<nav class="flex gap-4 py-4 justify-center">
+{% if page.has_previous %}<a href="{% querystring donations=page.previous_page_number %}">Previous</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="{% querystring donations=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endwith %}
         </div>
       {% else %}
         <div class="text-center py-10 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-100 rounded-3xl">
@@ -332,9 +353,4 @@
   });
 
   // Dynamically catch SSE signals to notify admin of user and verification events
-  window.addEventListener('sse:ngo_verified', function(e) {
-    console.log("Live NGO verified event received:", e.detail);
-    // Refresh queue view if on verification queue
-  });
-</script>
-{% endblock %}
+</script>{% endblock %}

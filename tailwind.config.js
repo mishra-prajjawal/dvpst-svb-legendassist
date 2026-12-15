@@ -10,23 +10,23 @@ module.exports = {
         brand: {
           green: {
             light: '#EAF6EC',
-            DEFAULT: '#10B981', // Emerald green
-            dark: '#047857',
-            accent: '#059669',
+            DEFAULT: '#006B3C', // Emerald green
+            dark: '#003D25',
+            accent: '#00532E',
           },
           orange: {
             light: '#FEF3C7',
-            DEFAULT: '#F59E0B', // Amber orange
-            dark: '#D97706',
+            DEFAULT: '#A84804', // Amber orange
+            dark: '#943700',
             accent: '#B45309',
           },
           white: '#FFFFFF',
-          slate: '#F8FAFC',
+          slate: '#F5F5F7',
           dark: '#0F172A',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'Roboto', 'Open Sans', 'sans-serif'],
+        sans: ['system-ui', 'sans-serif'],
       }
     },
   },

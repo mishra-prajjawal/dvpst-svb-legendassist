@@ -21,6 +21,12 @@ class DonationPostForm(forms.ModelForm):
         required=False
     )
 
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if image and image.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Choose an image under 5 MB.")
+        return image
+
     class Meta:
         model = Donation
         fields = ['food_item', 'quantity', 'image', 'expiry_time', 'address', 'latitude', 'longitude']
@@ -51,7 +57,10 @@ class DonationPostForm(forms.ModelForm):
         return expiry_time
 
     def clean_quantity(self):
+        import re
         quantity = self.cleaned_data.get('quantity', '').strip()
         if not quantity:
             raise forms.ValidationError("Quantity is required.")
+        if re.match(r"^(-|0+(?:\s|$))", quantity):
+            raise forms.ValidationError("Enter a positive quantity.")
         return quantity

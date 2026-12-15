@@ -46,7 +46,7 @@
       My Claims ({{ my_claims|length }})
     </button>
     <button onclick="switchTab('history')" id="tab-history" class="px-6 py-3 border-b-2 border-transparent text-sm font-semibold text-gray-500 hover:text-gray-700 transition focus:outline-none">
-      Pickup History ({{ my_history|length }})
+      Pickup History ({{ my_history.paginator.count }})
     </button>
   </div>
 
@@ -76,7 +76,7 @@
                   <div>
                     <h3 class="font-bold text-gray-900 text-base leading-snug">{{ d.food_item }}</h3>
                     <p class="text-xs text-gray-500 mt-1">Rescuer quantity: <strong class="text-gray-800 font-semibold">{{ d.quantity }}</strong></p>
-                    <p class="text-xs text-gray-400">Posted by {{ d.donor.username }} &bull; {{ d.address }}</p>
+                    <p class="text-xs text-gray-400">Posted by {{ d.donor.username }} &bull; {% if user.is_verified %}{{ d.address }}{% else %}Verification required{% endif %}</p>
                   </div>
                 </div>
                 
@@ -220,7 +220,14 @@
                 </tr>
               {% endfor %}
             </tbody>
-          </table>
+          </table>{% with page=my_history %}{% if page.has_other_pages %}
+<nav class="flex gap-4 py-4 justify-center">
+{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endwith %}
         </div>
       {% else %}
         <div class="text-center py-10 text-sm text-gray-400">
@@ -267,91 +274,4 @@
   }
 
   // Real-time updates via SSE listeners
-  window.addEventListener('sse:donation_posted', function(e) {
-    const data = e.detail;
-    console.log("NGO Dashboard: New donation posted:", data);
-    
-    const container = document.getElementById('available-feed-container');
-    const emptyState = document.getElementById('feed-empty-state');
-    
-    // Clear empty state if present
-    if (emptyState) emptyState.remove();
-
-    // Create the new card element
-    const card = document.createElement('div');
-    card.id = `donation-card-${data.donation_id}`;
-    card.className = "bg-white rounded-2xl border border-gray-100 p-5 flex flex-col justify-between gap-5 transition duration-200 hover:shadow-md translate-y-4 opacity-0";
-    
-    const formattedTime = new Date(data.expiry_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-
-    let actionButton = `<span class="text-xs text-gray-400">Verification Pending</span>`;
-    {% if user.is_verified and not user.is_banned %}
-      actionButton = `
-        <form action="/donations/claim/${data.donation_id}/" method="post" class="inline">
-          <input type="hidden" name="csrfmiddlewaretoken" value="${getCookie('csrftoken')}">
-          <button type="submit" class="px-4 py-2 bg-brand-green hover:bg-brand-green-accent text-white font-bold rounded-xl text-xs shadow-sm transition">
-            Claim Food
-          </button>
-        </form>
-      `;
-    {% endif %}
-
-    card.innerHTML = `
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <div class="w-12 h-12 rounded-xl bg-brand-green-light text-brand-green flex items-center justify-center font-bold text-xl flex-shrink-0">🍲</div>
-          <div>
-            <h3 class="font-bold text-gray-900 text-base leading-snug">${data.food_item}</h3>
-            <p class="text-xs text-gray-500 mt-1">Rescuer quantity: <strong class="text-gray-800 font-semibold">${data.quantity}</strong></p>
-            <p class="text-xs text-gray-400">Posted by ${data.donor_name} &amp; ${data.address}</p>
-          </div>
-        </div>
-        <div class="flex flex-col items-end gap-1 flex-shrink-0">
-          <span class="text-[10px] font-bold px-2 py-0.5 bg-brand-orange-light text-brand-orange-dark rounded uppercase tracking-wider">
-            Expires ${formattedTime}
-          </span>
-        </div>
-      </div>
-      <div class="flex items-center justify-between border-t border-gray-50 pt-4 mt-1">
-        <span class="text-[10px] text-gray-400">Listed: Just now</span>
-        ${actionButton}
-      </div>
-    `;
-
-    container.insertBefore(card, container.firstChild);
-    
-    // Animate entries
-    setTimeout(() => {
-      card.className = card.className.replace("translate-y-4 opacity-0", "translate-y-0 opacity-100");
-    }, 50);
-  });
-
-  window.addEventListener('sse:donation_claimed', function(e) {
-    const data = e.detail;
-    console.log("NGO Dashboard: Donation claimed:", data);
-    
-    // If someone else claimed it, remove the card from the feed
-    const card = document.getElementById(`donation-card-${data.donation_id}`);
-    if (card) {
-      card.classList.add('scale-95', 'opacity-0');
-      setTimeout(() => card.remove(), 300);
-    }
-  });
-
-  // Helper to extract CSRF token for dynamic form creations
-  function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-      const cookies = document.cookie.split(';');
-      for (let i = 0; i < cookies.length; i++) {
-        const cookie = cookies[i].trim();
-        if (cookie.substring(0, name.length + 1) === (name + '=')) {
-          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-          break;
-        }
-      }
-    }
-    return cookieValue;
-  }
-</script>
-{% endblock %}
+</script>{% endblock %}

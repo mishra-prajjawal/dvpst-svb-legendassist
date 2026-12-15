@@ -1,3 +1,5 @@
+from django.db.models import Q
+from django.core.paginator import Paginator
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -21,11 +23,12 @@ def donor_dashboard(request):
 
     # Calculate leaderboard rank (ordered by impact_score, then created_at)
     donors = User.objects.filter(role=UserRole.DONOR).order_by('-impact_score', 'created_at')
-    leaderboard_rank = 1
-    for idx, d in enumerate(donors):
-        if d.id == request.user.id:
-            leaderboard_rank = idx + 1
-            break
+    user = request.user
+    leaderboard_rank = 1 + donors.filter(
+        Q(impact_score__gt=user.impact_score)
+        | Q(impact_score=user.impact_score, created_at__lt=user.created_at)
+        | Q(impact_score=user.impact_score, created_at=user.created_at, pk__lt=user.pk)
+    ).count()
 
     # Active donations (Available or Claimed)
     active_donations = Donation.objects.select_related('claimed_by').filter(
@@ -43,7 +46,7 @@ def donor_dashboard(request):
     context = {
         'leaderboard_rank': leaderboard_rank,
         'active_donations': active_donations,
-        'past_donations': past_donations,
+        'past_donations': Paginator(past_donations, 25).get_page(request.GET.get('page')),
     }
     
     return render(request, 'donations/donor_dashboard.html', context)
@@ -105,7 +108,7 @@ def ngo_dashboard(request):
     context = {
         'available_donations': available_donations,
         'my_claims': my_claims,
-        'my_history': my_history,
+        'my_history': Paginator(my_history, 25).get_page(request.GET.get('page')),
     }
     
     return render(request, 'donations/ngo_dashboard.html', context)

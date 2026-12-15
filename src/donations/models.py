@@ -1,3 +1,4 @@
+import re
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -35,6 +36,16 @@ class Donation(models.Model):
     address = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     collected_at = models.DateTimeField(null=True, blank=True)
+
+    servings = models.PositiveIntegerField(null=True, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "expiry_time"], name="available_expiry")]
+
+    def save(self, *args, **kwargs):
+        match = re.fullmatch(r"([0-9]{1,9})(?:\s*(?:servings?|portions?|meals?))?", self.quantity.strip(), re.I)
+        self.servings = int(match[1]) if match else None
+        super().save(*args, **kwargs)
 
     @property
     def is_expired(self):

@@ -16,7 +16,6 @@ src/media/
 
 # Node dependencies
 node_modules/
-package-lock.json
 npm-debug.log*
 
 # IDE settings

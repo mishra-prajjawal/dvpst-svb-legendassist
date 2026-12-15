@@ -41,7 +41,7 @@
       <span class="text-3xl p-3 bg-blue-50 rounded-xl">🥗</span>
       <div>
         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Collected Listings</h3>
-        <p class="text-3xl font-extrabold text-gray-900 mt-0.5">{{ past_donations|length }}</p>
+        <p class="text-3xl font-extrabold text-gray-900 mt-0.5">{{ past_donations.paginator.count }}</p>
       </div>
     </div>
   </div>
@@ -163,7 +163,14 @@
               </tr>
             {% endfor %}
           </tbody>
-        </table>
+        </table>{% with page=past_donations %}{% if page.has_other_pages %}
+<nav class="flex gap-4 py-4 justify-center">
+{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endwith %}
       </div>
     {% else %}
       <div class="text-center py-8 text-sm text-gray-400">
@@ -175,57 +182,3 @@
 </section>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-  // Listen for real-time SSE updates and patch the dashboard DOM
-  window.addEventListener('sse:donation_claimed', function(e) {
-    const data = e.detail;
-    console.log("Donor Dashboard: SSE claim notification received", data);
-    
-    // Find the row representing this donation
-    const row = document.getElementById(`donation-row-${data.donation_id}`);
-    if (row) {
-      // 1. Update status badge
-      const badgeContainer = document.getElementById(`status-badge-${data.donation_id}`);
-      if (badgeContainer) {
-        badgeContainer.innerHTML = `
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-orange-light text-brand-orange-dark border border-brand-orange/10 glow-urgent">
-            Claimed
-          </span>
-        `;
-      }
-      
-      // 2. Reveal NGO contact info
-      const claimedContainer = document.getElementById(`claimed-by-${data.donation_id}`);
-      if (claimedContainer) {
-        claimedContainer.innerHTML = `
-          <div class="font-semibold text-gray-900">${data.claimed_by}</div>
-          <div class="text-xs text-gray-400">Call NGO: ${data.contact_info}</div>
-        `;
-      }
-
-      // Highlight the updated row briefly
-      row.classList.add('bg-brand-orange-light/35');
-      setTimeout(() => row.classList.remove('bg-brand-orange-light/35'), 2000);
-    }
-  });
-
-  window.addEventListener('sse:donation_collected', function(e) {
-    const data = e.detail;
-    console.log("Donor Dashboard: SSE collection notification received", data);
-    
-    // If the collection pertains to this donor, update the stats and reload page after a short delay
-    if (data.donor_id == "{{ user.id }}") {
-      const scoreEl = document.getElementById('impact-score');
-      if (scoreEl) {
-        scoreEl.innerText = `${data.donor_impact_score} pts`;
-        scoreEl.classList.add('scale-105', 'text-brand-green-dark');
-        setTimeout(() => scoreEl.classList.remove('scale-105', 'text-brand-green-dark'), 1500);
-      }
-      
-      // Reload page to move active row to past history correctly
-      setTimeout(() => window.location.reload(), 1500);
-    }
-  });
-</script>
-{% endblock %}
