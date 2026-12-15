@@ -16,17 +16,17 @@
     <div class="flex items-center justify-between px-6 border-b border-gray-100 pb-5">
       <div class="flex flex-col items-center gap-1">
         <span id="step-indicator-1" class="w-8 h-8 rounded-full bg-brand-green text-white font-bold text-sm flex items-center justify-center shadow">1</span>
-        <span class="text-[10px] font-bold text-brand-green uppercase tracking-wider">Details</span>
+        <span class="text-[10px] font-bold text-brand-green ">Details</span>
       </div>
       <div class="flex-grow h-0.5 bg-gray-100 mx-2 -mt-5" id="progress-line-1"></div>
       <div class="flex flex-col items-center gap-1">
         <span id="step-indicator-2" class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 font-bold text-sm flex items-center justify-center">2</span>
-        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Expiry</span>
+        <span class="text-[10px] font-bold text-gray-400 ">Expiry</span>
       </div>
       <div class="flex-grow h-0.5 bg-gray-100 mx-2 -mt-5" id="progress-line-2"></div>
       <div class="flex flex-col items-center gap-1">
         <span id="step-indicator-3" class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 font-bold text-sm flex items-center justify-center">3</span>
-        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Location</span>
+        <span class="text-[10px] font-bold text-gray-400 ">Location</span>
       </div>
     </div>
 
@@ -41,7 +41,7 @@
       <!-- Step 1: Details -->
       <div id="step-1" class="flex flex-col gap-4">
         <div class="flex flex-col gap-1.5">
-          <label for="id_food_item" class="text-xs font-bold text-gray-700 uppercase tracking-wider">What food are you donating?</label>
+          <label for="id_food_item" class="text-xs font-bold text-gray-700 ">What food are you donating?</label>
           {{ form.food_item }}
           {% if form.food_item.errors %}
             <p class="text-xs text-brand-orange font-bold">{{ form.food_item.errors.0 }}</p>
@@ -50,7 +50,7 @@
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="id_quantity" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Quantity / Servings</label>
+          <label for="id_quantity" class="text-xs font-bold text-gray-700 ">Quantity / Servings</label>
           {{ form.quantity }}
           {% if form.quantity.errors %}
             <p class="text-xs text-brand-orange font-bold">{{ form.quantity.errors.0 }}</p>
@@ -62,7 +62,7 @@
       <!-- Step 2: Time & Photo -->
       <div id="step-2" class="hidden flex flex-col gap-4">
         <div class="flex flex-col gap-1.5">
-          <label for="id_expiry_time" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Best Before / Expiry Time</label>
+          <label for="id_expiry_time" class="text-xs font-bold text-gray-700 ">Best Before / Expiry Time</label>
           {{ form.expiry_time }}
           {% if form.expiry_time.errors %}
             <p class="text-xs text-brand-orange font-bold">{{ form.expiry_time.errors.0 }}</p>
@@ -71,8 +71,8 @@
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="id_image" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Upload Photo (Optional)</label>
-          {{ form.image }}
+          <label for="id_image" class="text-xs font-bold text-gray-700 ">Upload Photo (Optional)</label>
+          {% if request.simulation %}Uploads are disabled in this shared simulation.{% else %}{{ form.image }}{% endif %}
           {% if form.image.errors %}
             <p class="text-xs text-brand-orange font-bold">{{ form.image.errors.0 }}</p>
           {% endif %}
@@ -85,14 +85,14 @@
         <!-- Geolocation Pre-fill Alert -->
         <div class="flex flex-col gap-2 p-3 bg-brand-green-light border border-brand-green/20 text-brand-green-dark rounded-xl" id="geo-status-banner">
           <div class="flex items-center gap-2">
-            <span class="text-sm">📍</span>
+            <span class="text-sm"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg></span>
             <span class="text-xs font-bold" id="geo-status-title">Detecting location...</span>
           </div>
           <p class="text-[10px] text-brand-green-dark/70" id="geo-status-desc">We are querying coordinates to help speed up NGO coordination.</p>
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="id_address" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Pickup Address</label>
+          <label for="id_address" class="text-xs font-bold text-gray-700 ">Pickup Address</label>
           {{ form.address }}
           {% if form.address.errors %}
             <p class="text-xs text-brand-orange font-bold">{{ form.address.errors.0 }}</p>
@@ -100,7 +100,7 @@
         </div>
       </div>
 
-      <!-- Navigation buttons -->
+      <p role="alert" class="text-brand-orange" id="wizard-error"></p>
       <div class="flex items-center gap-3 border-t border-gray-100 pt-5 mt-2">
         <button type="button" id="prev-btn" onclick="prevStep()" class="hidden px-5 py-3 border border-gray-300 text-sm font-semibold rounded-xl text-gray-700 bg-white hover:bg-gray-50 flex-grow transition">
           Back
@@ -117,7 +117,8 @@
 
 {% block extra_js %}
 <script>
-  let currentStep = 1;
+  let currentStep = {% if form.expiry_time.errors or form.image.errors %}2{% elif form.address.errors %}3{% else %}1{% endif %};
+  if(currentStep !== 1) updateWizardUI();
 
   function updateWizardUI() {
     const step1 = document.getElementById('step-1');
@@ -167,24 +168,31 @@
       line2.className = line2.className.replace('bg-gray-100', 'bg-brand-green');
 
       // Request Geolocation when arriving at step 3 if not already detected
-      requestGeolocation();
+      {% if request.simulation %}
+      document.getElementById('id_address').value ||= "{{ user.address|escapejs }}";
+      document.getElementById('geo-status-title').innerText="Sample pickup location";
+      document.getElementById('geo-status-desc').innerText="Using the demo donor’s address.";
+      {% else %}requestGeolocation();{% endif %}
     }
   }
 
   function nextStep() {
+    const invalid = document.querySelector('#step-'+currentStep+' :invalid');
+    if(invalid){invalid.reportValidity();return;}
+    document.getElementById("wizard-error").textContent="";
     // Basic step validation before moving forward
     if (currentStep === 1) {
       const foodItem = document.getElementById('id_food_item').value.trim();
       const quantity = document.getElementById('id_quantity').value.trim();
       if (!foodItem || !quantity) {
-        alert('Please fill out the food name and quantity.');
+        document.getElementById('wizard-error').textContent=('Please fill out the food name and quantity.');
         return;
       }
       currentStep = 2;
     } else if (currentStep === 2) {
       const expiryTime = document.getElementById('id_expiry_time').value;
       if (!expiryTime) {
-        alert('Please specify an expiry/best-before time.');
+        document.getElementById('wizard-error').textContent=('Please specify an expiry/best-before time.');
         return;
       }
       currentStep = 3;
@@ -192,7 +200,7 @@
       // Validate address
       const address = document.getElementById('id_address').value.trim();
       if (!address) {
-        alert('Please provide a pickup address.');
+        document.getElementById('wizard-error').textContent=('Please provide a pickup address.');
         return;
       }
       // Submit the form

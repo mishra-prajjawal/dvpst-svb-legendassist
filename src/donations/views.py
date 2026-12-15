@@ -61,7 +61,7 @@ def post_donation(request):
         raise PermissionDenied("Only donors can post food donations.")
 
     if request.method == 'POST':
-        form = DonationPostForm(request.POST, request.FILES)
+        form = DonationPostForm(request.POST, None if getattr(request,"simulation",False) else request.FILES)
         if form.is_valid():
             donation = form.save(commit=False)
             donation.donor = request.user

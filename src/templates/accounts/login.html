@@ -3,16 +3,25 @@
 {% block title %}Sign In - FoodConnect{% endblock %}
 
 {% block content %}
-<section class="max-w-md mx-auto my-12 px-4">
+<section class="auth max-w-md mx-auto my-12 px-4">
   <div class="bg-white p-8 rounded-3xl border border-gray-100 shadow-lg flex flex-col gap-6 relative">
 
     <div class="text-center mt-2">
-      <h1 class="text-3xl font-extrabold text-gray-900">Welcome Back</h1>
+      <h1 class="text-3xl font-extrabold text-gray-900">Welcome back</h1>
       <p class="text-xs text-gray-500 mt-1">Sign in to list surplus food or claim donations.</p>
     </div>
+    {% if request.preview %}<a class="try-demo" href="/login/?demo=true">Try demo <span aria-hidden="true">→</span></a>{% endif %}
+    {% if request.simulation %}
+    <details open class="actors" data-password="FoodDemo!2026"><summary>Demo users</summary>
+    <p>Select a user to fill both fields, then sign in.</p>
+    <div>{% for actor in request.actors %}
+    <button type="button" data-actor="{{ actor.username }}"><b>{{ actor.username }}</b>
+    <small>{{ actor.role }}{% if actor.role == "NGO" %} · {{ actor.is_verified|yesno:"Verified,Pending" }}{% endif %}</small></button>
+    {% endfor %}</div></details>
+    {% endif %}
 
     {% if form.errors %}
-      <div class="p-3.5 bg-brand-orange-light border border-brand-orange/20 text-brand-orange-dark rounded-xl text-xs">
+      <div role="alert" class="p-3.5 bg-brand-orange-light border border-brand-orange/20 text-brand-orange-dark rounded-xl text-xs">
         Your username and password did not match. Please try again.
       </div>
     {% endif %}
@@ -22,15 +31,15 @@
       
       <!-- Username Field -->
       <div class="flex flex-col gap-1.5">
-        <label for="id_username" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Username</label>
-        <input type="text" name="username" id="id_username" required
+        <label for="id_username" class="text-xs font-bold text-gray-700 ">Username</label>
+        <input type="text" name="username" value="{{ form.username.value|default_if_none:'' }}" autocomplete="username" id="id_username" required
                class="px-4 py-3 bg-brand-slate border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand-green/45 focus:ring-1 focus:ring-brand-green/45 transition">
       </div>
 
       <!-- Password Field -->
       <div class="flex flex-col gap-1.5">
-        <label for="id_password" class="text-xs font-bold text-gray-700 uppercase tracking-wider">Password</label>
-        <input type="password" name="password" id="id_password" required
+        <label for="id_password" class="text-xs font-bold text-gray-700 ">Password</label>
+        <input type="password" name="password" autocomplete="current-password" id="id_password" required
                class="px-4 py-3 bg-brand-slate border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand-green/45 focus:ring-1 focus:ring-brand-green/45 transition">
       </div>
 
@@ -40,10 +49,10 @@
       </button>
     </form>
 
-    <div class="text-center text-xs text-gray-500 border-t border-gray-100 pt-4">
+    {% if not request.simulation %}<div class="text-center text-xs text-gray-500 border-t border-gray-100 pt-4">
       Don't have an account? 
       <a href="{% url 'signup' %}" class="font-bold text-brand-green hover:underline">Register now</a>
-    </div>
+    </div>{% endif %}
   </div>
 </section>
 {% endblock %}

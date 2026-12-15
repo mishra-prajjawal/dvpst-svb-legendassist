@@ -2,6 +2,7 @@ from django.db.models import Sum
 from django.core.paginator import Paginator
 import os
 from django.conf import settings
+from django.utils import timezone
 from django.http import Http404
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
@@ -65,7 +66,7 @@ def admin_panel(request):
     # 4. Calculate system-wide summary metrics
     total_users = User.objects.count()
     pending_verifications = pending_ngos.count()
-    active_donations = Donation.objects.filter(status=DonationStatus.AVAILABLE).count()
+    active_donations = Donation.objects.filter(status=DonationStatus.AVAILABLE, expiry_time__gt=timezone.now()).count()
     banned_accounts = User.objects.filter(is_banned=True).count()
 
     # Compute total servings rescued (database-agnostic string parsing in Python)

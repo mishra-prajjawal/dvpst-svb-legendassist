@@ -7,33 +7,33 @@ User = get_user_model()
 
 class FoodConnectRegistrationForm(UserCreationForm):
     role = forms.ChoiceField(
-        choices=[(UserRole.DONOR.value, 'Food Donor (Restaurant, Hotel, Venue)'),
-                 (UserRole.NGO.value, 'Recipient NGO / Volunteer Organization')],
+        choices=[(UserRole.DONOR.value, 'Food donor'),
+                 (UserRole.NGO.value, 'NGO or volunteer group')],
         widget=forms.Select(attrs={
             'class': 'w-full px-4 py-3 bg-brand-slate border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand-green/45 focus:ring-1 focus:ring-brand-green/45 transition',
             'onchange': 'toggleDocumentUpload(this.value)'
         }),
-        label="I want to register as a"
+        label="Account type"
     )
     
     contact_info = forms.CharField(
         max_length=255,
         required=True,
         widget=forms.TextInput(attrs={
-            'placeholder': 'Primary phone number (e.g. +1 555-0199)',
+            'placeholder': 'Your phone number',
             'class': 'w-full px-4 py-3 bg-brand-slate border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand-green/45 focus:ring-1 focus:ring-brand-green/45 transition'
         }),
-        label="Contact Number / Info"
+        label="Phone number"
     )
 
     address = forms.CharField(
         widget=forms.Textarea(attrs={
-            'placeholder': 'Physical address (for pickup/coordination)',
+            'placeholder': 'Street, city and postcode',
             'rows': 3,
             'class': 'w-full px-4 py-3 bg-brand-slate border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand-green/45 focus:ring-1 focus:ring-brand-green/45 transition'
         }),
         required=True,
-        label="Physical Address"
+        label="Pickup address"
     )
 
     verification_document = forms.FileField(
@@ -41,7 +41,7 @@ class FoodConnectRegistrationForm(UserCreationForm):
         widget=forms.FileInput(attrs={
             'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-green-light file:text-brand-green-dark hover:file:bg-brand-green-light/80 file:cursor-pointer'
         }),
-        label="Verification Document (NGO Registration Certificate / ID)"
+        label="Verification document"
     )
 
     class Meta(UserCreationForm.Meta):

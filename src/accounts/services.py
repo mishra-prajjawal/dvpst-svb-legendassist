@@ -1,3 +1,4 @@
+from core.state import database
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
@@ -11,7 +12,7 @@ def verify_ngo_user(ngo_id, admin_user):
     if admin_user.role != UserRole.ADMIN:
         raise PermissionDenied("Only administrators can verify NGOs.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         ngo_user = User.objects.select_for_update().get(pk=ngo_id)
         if ngo_user.role != UserRole.NGO:
             raise ValueError("User is not an NGO.")
@@ -31,7 +32,7 @@ def reject_ngo_user(ngo_id, admin_user):
     if admin_user.role != UserRole.ADMIN:
         raise PermissionDenied("Only administrators can reject NGOs.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         ngo_user = User.objects.select_for_update().get(pk=ngo_id)
         if ngo_user.role != UserRole.NGO:
             raise ValueError("User is not an NGO.")
@@ -54,7 +55,7 @@ def toggle_user_ban(user_id, admin_user):
     if int(user_id) == admin_user.id:
         raise ValueError("Administrators cannot ban themselves.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         target_user = User.objects.select_for_update().get(pk=user_id)
         target_user.is_banned = not target_user.is_banned
         target_user.save()

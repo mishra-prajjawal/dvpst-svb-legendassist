@@ -68,7 +68,7 @@ A feature is done only when ALL are true:
 - Begin every work session by re-reading `PROJECT_SPEC.md` and `PROGRESS.md`.
 - Post a plan before building; post a report (with real test output) after.
 - Never claim something works without running it. If you can't run it, say so.
-- If blocked or uncertain, surface it with options. Do not invent fake data or silently stub.
+- If blocked or uncertain, surface it Don'twith options. Do not invent fake data or silently stub.
 - Prefer finishing a vertical slice fully over scattering half-features.
 
 > Repeat the loop — Build → Battle-test → Optimize — until the user says **"satisfied."**

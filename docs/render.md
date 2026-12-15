@@ -10,7 +10,7 @@ Use one Render Docker web instance with one Uvicorn process. The in-memory notif
 2. Copy donation_images and verification_documents to the private bucket under the same keys without overwriting existing objects. Verify lengths and checksums for every referenced file. Halt for missing objects or mismatches.
 3. Rehearse on an isolated synthetic MySQL database and private storage emulator. Review migrate --plan. Migration donations.0002 adds a nullable serving count and index, then backfills 500 records at a time. MySQL DDL may commit independently. Only start the candidate after backup verification. Startup applies migrations before serving.
 4. Check /health/, collectstatic output, host and cookie settings, signup, admin verification, private file authorization, expiry, concurrent claims, scoring and dashboard reconnection. Compare account, listing, claim, feedback and score totals. Keep public traffic closed until gates pass.
-5. If checks fail, stop writes, restore the paired backup and prior application in isolation, verify totals and media again. Reconcile any intervening writes before reopening. Never restore the former public event stream or demo logins.
+5. If checks fail, stop writes, restore the paired backup and prior application in isolation, verify totals and media again. Reconcile any intervening writes before reopening. Never seed demo logins into the live database. Demo mode uses a separate disposable database per process. Keep one worker and writable temporary storage. Set FOODCONNECT_DEMO=false to disable the shared simulation.
 
 ## Privacy and monitoring
 

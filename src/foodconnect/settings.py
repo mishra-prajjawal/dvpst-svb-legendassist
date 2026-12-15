@@ -131,6 +131,18 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 PRODUCTION = env.bool("FOODCONNECT_PRODUCTION", default=False)
+if not PRODUCTION and (preview_host := os.getenv("FOODCONNECT_PREVIEW_HOST")):
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, preview_host]
+    # Codespaces rewrites the browser Origin to HTTP localhost while forwarding HTTPS.
+    preview_port = int(os.environ["FOODCONNECT_PREVIEW_PORT"])
+    CSRF_TRUSTED_ORIGINS = [f"https://{preview_host}", f"http://localhost:{preview_port}"]
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {"django.security.csrf": {"handlers": ["console"], "level": "WARNING", "propagate": False}},
+    }
+
 if PRODUCTION:
     from django.core.exceptions import ImproperlyConfigured
 
@@ -162,3 +174,18 @@ if PRODUCTION:
             },
         },
     }
+
+
+# A process-private scratch database, never the configured application database.
+import tempfile
+DEMO_ENABLED = env.bool("FOODCONNECT_DEMO", default=True)
+if DEMO_ENABLED:
+    _demo_directory = tempfile.TemporaryDirectory(prefix="foodconnect-")
+    DATABASES["simulation"] = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": str(Path(_demo_directory.name) / "simulation.sqlite3"),
+        "OPTIONS": {"transaction_mode": "IMMEDIATE"},
+    }
+    DATABASE_ROUTERS = ["core.state.StateRouter"]
+    MIDDLEWARE.insert(2, "core.simulation.preview")
+    MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"

@@ -1,3 +1,4 @@
+from core.state import database
 import re
 from django.dispatch import receiver
 from django.db import transaction
@@ -19,14 +20,14 @@ def parse_servings_from_quantity(quantity_str):
 @receiver(donation_claimed)
 @receiver(donation_collected)
 def notify_dashboards(sender, donation, **kwargs):
-    transaction.on_commit(lambda: sse_manager.notify(donation.donor_id))
+    transaction.on_commit(lambda: sse_manager.notify(donation.donor_id), using=database.get())
 
 
 @receiver(ngo_verified)
 @receiver(user_banned)
 def notify_account(sender, **kwargs):
     user = kwargs.get("ngo_user") or kwargs["target_user"]
-    transaction.on_commit(lambda: sse_manager.notify(user.pk, feed=False))
+    transaction.on_commit(lambda: sse_manager.notify(user.pk, feed=False), using=database.get())
 
 
 @receiver(donation_collected)
@@ -36,7 +37,7 @@ def handle_donation_collected(sender, donation, ngo, **kwargs):
     points_to_add = max(10, servings)
 
     # Atomically award impact score points to the donor
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         from accounts.models import User
         db_donor = User.objects.select_for_update().get(pk=donor.pk)
         db_donor.impact_score += points_to_add

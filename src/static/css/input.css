@@ -33,23 +33,70 @@
 body{background:#f5f5f7;color:#17231e;font:100%/1.55 system-ui,sans-serif}
 main{min-height:78vh}
 .rail{width:min(90%,72rem);margin:auto}
-header{position:sticky;top:0;z-index:40;background:#fffffff2;backdrop-filter:blur(18px)}
+header{position:sticky;top:0;z-index:40}
 header nav,.logo,.pill{display:flex;align-items:center;gap:1rem;min-height:3.9rem;font-weight:600}
 .logo{margin-right:auto;gap:.4rem;letter-spacing:-.04em;font-size:1.2rem;color:#006b3c}
 .pill{background:#006b3c;color:white;border-radius:99rem;padding:.65rem 1.45rem;min-height:44px}
-.hero,.steps{display:grid;grid-template-columns:1fr 1fr;align-items:center}
-.hero{background:#003d25;color:white}
-.hero>div{padding:4rem 8% 4rem max(5vw,calc(50vw - 36rem))}
-.hero h1{font-size:clamp(2.65rem,5.6vw,6rem);letter-spacing:-.055em;line-height:1.01;font-weight:650}
-.hero p{max-width:32rem;font-size:1.2rem;margin:1.6rem 0 2rem;color:#d4ecde}
-.hero img{width:100%;height:100%;object-fit:cover;max-height:52rem}
-.hero .pill{background:white;color:#003d25}
-.hero .pill+.pill{background:transparent;color:white;border:1px solid}
-.steps{grid-template-columns:repeat(3,1fr);gap:3rem;align-items:start}
-.steps,.impact{padding-block:clamp(3rem,6vw,7rem)}
-.steps span{font-weight:700;color:#006b3c}
-.steps h2,.impact h2{font-size:1.75rem;letter-spacing:-.04em;font-weight:650;margin:.6rem 0}
-.impact{background:white}
+html { scroll-padding-top: 7rem; }
+.landing { background: #fff; }
+header {
+  background: rgb(255 255 255 / .82);
+  backdrop-filter: saturate(160%) blur(22px);
+  box-shadow: 0 5px 24px #003d2505;
+}
+header nav { min-height: 5rem; gap: 2rem; font-size: .95rem; }
+.logo { font-size: 1.35rem; }
+.hero {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding-block: 2.5rem 4rem;
+}
+.hero svg, .symbol svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .875rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: #006b3c;
+  margin-bottom: 1.25rem;
+}
+.hero h1 {
+  font-size: clamp(2.45rem, 13vw, 5.3rem);
+  letter-spacing: -.063em;
+  line-height: 1.04;
+  font-weight: 700;
+}
+.hero h1 span { color: #007542; }
+.hero p {
+  max-width: 26em;
+  font-size: clamp(1.05rem,1.5vw,1.25rem);
+  margin: 1.4rem 0 2rem;
+  color: #495950;
+}
+.hero img { width: 100%; aspect-ratio: 1.12; object-fit: cover; border-radius: 2rem; }
+.hero .pill { min-height: 3.4rem; gap: .75rem; padding-inline: 1.6rem; }
+.hero .pill+.pill { background: #eaf6ec; color: #00532e; }
+.steps { background: #f5f8f5; }
+.steps,.impact { padding-block: clamp(3rem,4vw,5rem); }
+.steps h2,.impact h2 { font-size: clamp(2rem,3vw,2.65rem); line-height: 1.1; letter-spacing: -.05em; font-weight: 650; margin-bottom: 2rem; }
+.step-list { display: grid; gap: 2rem; }
+.steps h3 { font-weight: 650; font-size: 1.35rem; letter-spacing: -.03em; margin-bottom: .3rem; }
+.steps p { color: #495950; max-width: 32ch; }
+.symbol { display: grid; place-items: center; color: #006b3c; background: #dcefe2; width: 3rem; height: 3rem; border-radius: 1rem; margin-bottom: 1rem; }
+@media (min-width: 48rem) {
+  .hero { grid-template-columns: 1fr 1fr; padding-block: 3rem 5rem; }
+  .hero h1 { font-size: min(6.35vw,5.05rem); }
+  .step-list { grid-template-columns: repeat(3,1fr); }
+}
 .impact strong{display:block;font-size:3rem;color:#006b3c;letter-spacing:-.04em}
 main .shadow-lg,main .shadow-sm,main .shadow-md{box-shadow:0 5px 28px #003d2509;border-radius:1.6rem}
 main .text-gray-400,main .text-gray-500{color:#526158}
@@ -57,12 +104,22 @@ main .text-xs,main [class*="text-[10px]"]{font-size:.875rem;line-height:1.5}
 main h1,main h2{letter-spacing:-.035em}
 main .text-3xl{font-size:clamp(1.8rem,4vw,3rem);line-height:1.12;color:#003d25}
 main :is(input,textarea,select){font-size:1rem}
-button,header a{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
-button:active,.pill:active{transform:scale(.97)}
+button,header a:not(.hidden){min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+button,.pill { touch-action: manipulation; transition: transform 180ms ease-out, filter 140ms; }
+@media (hover:hover) {
+  .pill:hover { filter: brightness(.92); }
+  header a:not(.pill):hover { color: #006b3c; text-decoration: underline; text-underline-offset: .3em; }
+}
+button:active,.pill:active { transform: scale(.97); transition-duration: 60ms; }
+main :is(input:not([type=hidden],[type=checkbox],[type=radio]),select) { min-height: 3rem; }
+@media (prefers-contrast: more) {
+  .pill,main :is(input,select,textarea,button) { outline: 1px solid currentColor; }
+}
 :focus-visible{outline:3px solid #16a34a;outline-offset:4px}
-@media(max-width:760px){.hero,.steps{grid-template-columns:1fr}.hero img{height:76vw}.hero>div{padding:3rem 5%}.steps{gap:2rem}header nav{flex-wrap:wrap;gap:.6rem;font-size:.875rem}.logo{font-size:1rem}.pill{padding:.6rem 1rem}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;transform:none!important;stroke-dashoffset:0!important}}
+@media(max-width:767px){.hero .pill{padding-inline:1rem}header nav{min-height:4rem}header nav{flex-wrap:wrap;gap:.6rem;font-size:.875rem}.logo{font-size:1rem}.pill{padding:.6rem 1rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;stroke-dashoffset:0!important}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){header{background:white;backdrop-filter:none;border-bottom:1px solid}}
+@media(prefers-reduced-motion:reduce){button:active,.pill:active{transform:none}}
 #tabs{overflow:auto;white-space:nowrap}
 #tabs button{min-width:max-content}
 main .max-w-7xl>div:first-child{padding:clamp(1.25rem,4vw,3rem);background:#003d25;border-radius:1.6rem;color:white}
@@ -71,3 +128,75 @@ main .max-w-7xl>div:first-child a{background:white;color:#003d25;border-radius:3
 main table th{color:#355447}
 main form input:focus-visible,main button:focus-visible{outline:3px solid #16a34a}
 @media(max-width:600px){.max-w-7xl>*{min-width:0;max-width:100%}main .p-8{padding:1.4rem}}
+@media (max-width: 23rem) {
+  .logo svg { width: 1.4rem; }
+  header nav { gap: .45rem; }
+  header .pill { padding-inline: .65rem; }
+  .hero .pill { padding-inline: .85rem; font-size: .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:hover, .pill:hover { transform: none !important; }
+}
+
+/* Shared field surfaces, including Django's inherited authentication widgets. */
+main form :is(input:not([type=hidden],[type=radio],[type=checkbox]),textarea,select) {
+  width:100%; min-width:0; min-height:3.25rem; padding:.78rem 1rem;
+  font:400 1rem/1.5 system-ui,sans-serif; color:#152e24;
+  background:#f8faf9; border:1px solid #97a9a1; border-radius:.9rem;
+  transition:background-color .16s,border-color .16s,box-shadow .16s;
+}
+main form :is(input,textarea,select):focus {
+  background:white; border-color:#007342; outline:none;
+  box-shadow:0 0 0 4px #00864f22;
+}
+main form [aria-invalid=true] { border-color:#ad3c10!important; }
+main form label {font-size:.94rem; font-weight:600; text-transform:none; letter-spacing:-.01em;}
+main form input::placeholder,main form textarea::placeholder {color:#596961}
+main form input[type=file] {padding:.45rem;}
+.secret { position:relative; }
+main form .secret input[id] { padding-right:5rem; }
+.secret button {position:absolute;right:.25rem;top:50%;translate:0 -50%;padding:0 .75rem;color:#00603a;font-size:.88rem;font-weight:650;}
+.hint,.actors p {font-size:.85rem;color:#526158;line-height:1.55}
+.hint .met {color:#006b3c;font-weight:600}
+.met:before {content:"✓ "}
+body:not(.landing) {background:linear-gradient(155deg,#edf6f0,#f6f7f8 38rem);min-height:100vh}
+.auth {margin-block:clamp(1.5rem,5vw,4rem);}
+.auth>div {box-shadow:0 14px 55px #163c2810; gap:1.25rem;}
+.auth h1.text-3xl {font-size:2.1rem;font-weight:680;letter-spacing:-.05em;margin-bottom:.5rem}
+.auth form {gap:1.15rem}
+.auth button[type=submit],#donation-form button {border-radius:1rem; min-height:3.25rem;font-weight:600; font-size:1rem}
+.try-demo {display:flex;align-items:center;justify-content:center;gap:.6rem;background:#e6f5eb;color:#005632;min-height:3rem;border-radius:1rem;font-weight:650}
+.actors summary {cursor:pointer;color:#005632;font-weight:650;padding:.5rem 0}
+.actors>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.75rem;max-height:13rem;overflow:auto;padding:.35rem}
+.actors button {flex-direction:column;background:#f3f7f4;border:1px solid #d9e6df;border-radius:.9rem;padding:.6rem .2rem}
+.actors button:hover,.try-demo:hover {background:#d9f2e2}
+.actors small {color:#416051;font-size:.8rem}
+.simulation {display:flex;align-items:center;justify-content:center;gap:0 1.4rem;flex-wrap:wrap;background:#003d29;color:white;font-size:.875rem}
+.simulation a,.simulation button {display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:.2rem}
+html:has(.simulation) {scroll-padding-top:14rem}
+main .max-w-7xl {gap:1.5rem}
+main .max-w-7xl>div:first-child {background:linear-gradient(120deg,#003d29,#076545);border:none}
+main .max-w-7xl h1 {font-weight:670;letter-spacing:-.045em}
+main .max-w-7xl h3,main table th {text-transform:none;letter-spacing:0;font-weight:600}
+main table td {white-space:normal;overflow-wrap:anywhere;min-width:7rem}
+main table tbody tr:hover {background:#f4faf6}
+#tabs {background:#e6ede9;border-radius:1.1rem;padding:.3rem;border:none}
+#tabs button {border:none;border-radius:.85rem;flex:1;padding-inline:1rem}
+#tabs button.border-brand-green {background:white;box-shadow:0 2px 6px #003d2514}
+@media(max-width:767px){
+ .simulation {gap:0 .85rem;font-size:.8rem}
+ .simulation span {display:none}
+ .simulation strong {width:100%;text-align:center;padding-top:.45rem}
+ header nav:has(form) .logo {width:100%;justify-content:center}
+ header nav:has(form) {justify-content:space-around;row-gap:0}
+ main .max-w-7xl .p-6 {padding:1rem}
+ main .max-w-7xl :is(.flex,.grid)>* {min-width:0;overflow-wrap:anywhere}
+ main .max-w-7xl .flex-shrink-0 {flex-shrink:1}
+ main .max-w-7xl .justify-between {flex-wrap:wrap}
+}
+.glyph {display:inline-block;width:1.2em;height:1.2em;max-width:1.7rem;max-height:1.7rem;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;fill:none;vertical-align:middle}
+main .max-w-7xl span:has(>.glyph) {color:#00643b;background:#e9f6ef;display:grid;place-items:center}
+main .max-w-7xl h2.text-xs {text-transform:none;letter-spacing:0;font-weight:600}
+main form label.text-xs {font-size:.94rem;font-weight:600}
+meter {accent-color:#006b3c;height:1.5rem}
+.actors>div {max-height:10.5rem}

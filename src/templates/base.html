@@ -6,19 +6,32 @@
 <meta name="description" content="Share surplus meals with verified local organizations and coordinate pickups.">
 <link rel="stylesheet" href="{% static 'css/output.css' %}">
 {% block extra_head %}{% endblock %}</head>
-<body>
-<header><nav aria-label="Main" class="rail">
+<body class="{% block page_class %}{% endblock %}">
+<a class="sr-only focus:not-sr-only" href="#main">Skip to content</a>
+<header>
+{% if request.simulation %}
+<div class="simulation">
+<strong>This is a simulation</strong><span>Fictional accounts and activity</span>
+<a href="/login/">{% if user.is_authenticated %}Switch account{% else %}Demo users{% endif %}</a>
+<form method="post" action="/simulation/reset/" onsubmit="return confirm('Reset all shared demo activity and sign everyone out?')">{% csrf_token %}<button>Reset demo</button></form>
+<a href="/?demo=false">Exit demo</a>
+</div>
+{% endif %}
+<nav aria-label="Main" class="rail">
 <a href="/" class="logo"><svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M1 16h30a15 15 0 0 1-30 0M16 14Q15 2 29 1Q29 14 16 14M14 14Q4 14 4 5Q14 5 14 14"/></svg>FoodConnect</a>
 {% if user.is_authenticated %}
 <a href="/dashboard/">Dashboard</a><a href="/analytics/report/">Impact</a>
 <form action="/logout/" method="post">{% csrf_token %}<button>Sign out</button></form>
-{% else %}<a href="/login/">Sign in</a><a class="pill" href="/signup/">Join</a>{% endif %}
+{% else %}
+<a class="hidden md:flex" href="/#steps">How it works</a>
+<a class="hidden md:flex" href="/#impact">Our impact</a>
+{% if request.simulation %}<a class="pill" href="/login/">Choose account</a>{% else %}<a href="/login/">Sign in</a><a class="pill" href="/signup/">Join now</a>{% endif %}{% endif %}
 </nav></header>
 {% for message in messages %}<p role="status" class="rail py-4">{{ message }}</p>{% endfor %}
-<main>{% block content %}{% endblock %}</main>
+<main id="main">{% block content %}{% endblock %}</main>
 <footer class="rail py-10 text-sm">FoodConnect © 2026 · <a href="/docs/">Documentation</a></footer>
 {% block extra_js %}{% endblock %}
 {% if user.is_authenticated and request.resolver_match.url_name in 'donor_dashboard ngo_dashboard admin_panel' %}
 <script defer src="{% static 'live.js' %}"></script>
 {% endif %}
-</body></html>
+<script defer src="{% static 'forms.js' %}"></script></body></html>

@@ -1,3 +1,5 @@
+from core.state import atomic_action
+from core.state import database
 from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
@@ -16,7 +18,7 @@ def claim_donation(donation_id, ngo_user):
     if ngo_user.is_banned:
         raise PermissionDenied("Banned accounts cannot claim donations.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         # Retrieve the donation and lock the row
         try:
             donation = Donation.objects.select_for_update().get(pk=donation_id)
@@ -40,7 +42,7 @@ def claim_donation(donation_id, ngo_user):
     donation_claimed.send(sender=Donation, donation=donation, ngo=ngo_user)
     return donation
 
-@transaction.atomic
+@atomic_action
 def confirm_collection(donation_id, ngo_user):
     """
     Confirms collection/pickup of a claimed food donation.
@@ -50,7 +52,7 @@ def confirm_collection(donation_id, ngo_user):
     if ngo_user.is_banned:
         raise PermissionDenied("Banned accounts cannot confirm collection.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         try:
             donation = Donation.objects.select_for_update().get(pk=donation_id)
         except Donation.DoesNotExist:
@@ -80,7 +82,7 @@ def record_quality_feedback(donation_id, ngo_user, acceptable):
     if ngo_user.role != 'NGO':
         raise PermissionDenied("Only NGOs can submit feedback.")
 
-    with transaction.atomic():
+    with transaction.atomic(using=database.get()):
         try:
             donation = Donation.objects.get(pk=donation_id)
         except Donation.DoesNotExist:

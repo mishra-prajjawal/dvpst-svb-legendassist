@@ -48,6 +48,10 @@ class Donation(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def is_expired_soon(self):
+        return timezone.timedelta(0) < self.expiry_time - timezone.now() <= timezone.timedelta(minutes=60)
+
+    @property
     def is_expired(self):
         return self.expiry_time < timezone.now()
 

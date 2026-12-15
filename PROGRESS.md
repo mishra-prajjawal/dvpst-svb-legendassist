@@ -124,3 +124,25 @@ Earlier checkboxes describe upstream history. Source 3fcdaa2 imported at 23502a1
 Local Python 3.14, Django 5.2, SQLite. All 41 Django tests passed in 96.419 seconds including anonymous event denial and recipient isolation. Chromium with axe reported zero findings and no horizontal overflow on home, login, NGO signup, documentation and 404 at 390 and 1440 pixels. No manual accessibility certification. The browser check writes only homepage captures under /tmp.
 
 Docker build and isolated MySQL download canceled for disk cleanup. Clean Docker, MySQL race and migration rehearsal, private storage, authenticated browser coverage, dependency review, full lint/type checks, Lighthouse, constrained load and baseline comparison remain open. The short SQLite test timings cannot establish production capacity. No live data or deployment touched. Release blocked until verified.
+
+## Apple Design local preview
+
+- [x] Responsive landing page, role links, section navigation, keyboard skip link, press feedback and accessibility preferences.
+- [x] Rebuilt Tailwind and restarted the ASGI preview on 127.0.0.1 port 8188 after collecting static files. Restart after CSS changes to refresh cached file lengths.
+- [x] Chromium at 390 and 1440 px passed both signup paths and keyboard, reduced motion and high contrast checks. No axe violations or overflow on home, login, NGO signup, docs or 404.
+- [x] Local SQLite suite passed 41 tests in 65.335s. Mean response times over 30 requests were 5.6 ms for home, 11.2 ms for donors and 5.2 ms for NGOs. Aiven and authenticated browser checks remain open.
+
+## Local simulation and forms
+
+- [x] Shared field styling, independent password visibility, validation feedback and autofill attributes. Chromium verified both toggles after a rejected signup.
+- [x] Local Try demo links, simulation banner, 22 selectable accounts, 40 listings, six months of metrics, reset and exit. Separate SQLite database, sessions and event stream on the application origin.
+- [x] Browser checks passed at 320, 390, 768 and 1440 pixels for signup, picker, four role states and analytics. Desktop axe scans passed. Verified live approval, posting, claim, collection, feedback, reset, switching and session isolation.
+- [x] SQLite suite passed 41 tests in 98.738s plus 3 new preview tests in 0.094s separately. Mean over 30 requests was 2.4 ms for home, 5.2 ms for donor and 5.3 ms for NGO. Aiven remains unverified.
+
+## Same-origin demo state
+- [x] Demo entry and exit use relative links and a browser session cookie. The configured site serves both modes, including production when FOODCONNECT_DEMO is enabled. App data, sessions, CSRF cookies and SSE audiences stay separate.
+- [x] Verified switching, resetting and restoring the original account, with 45 Django tests passing in 81.287s on SQLite. Both browser suites passed including same-origin checks, live updates and responsive role dashboards. No production deployment or Aiven test performed.
+
+- [x] Codespaces preview now trusts only the workspace HTTPS origin for the selected port in addition to direct same-origin requests. Reproduced 403 before the fix. Replayed forwarded headers for normal and demo requests and verified donor, NGO and admin sign-in. Invalid origins and missing tokens still failed. Ran 46 tests in 61.456s, OK.
+
+- [x] Correction after testing the actual Codespaces tunnel. The relay rewrites Origin to HTTP localhost on the forwarded port. The preview accepts that exact origin too. Chromium through the external HTTPS URL reached donor, NGO and admin dashboards with three successful login redirects, then signed out and exited demo mode.

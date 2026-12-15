@@ -12,7 +12,7 @@
       <p class="text-sm text-gray-500 mt-1">Manage food listings, track claims, and see your social impact.</p>
     </div>
     <a href="{% url 'donations:post_donation' %}" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 text-base font-semibold text-white bg-brand-green hover:bg-brand-green-accent rounded-xl shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition duration-200">
-      ➕ Post New Donation
+      + Post New Donation
     </a>
   </div>
 
@@ -20,27 +20,27 @@
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
     <!-- Stat 1: Impact Score -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-brand-green-light rounded-xl">🌟</span>
+      <span class="text-3xl p-3 bg-brand-green-light rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Social Impact Score</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Social Impact Score</h2>
         <p class="text-3xl font-extrabold text-brand-green mt-0.5" id="impact-score">{{ user.impact_score }} pts</p>
       </div>
     </div>
     
     <!-- Stat 2: Leaderboard Rank -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-yellow-50 rounded-xl">👑</span>
+      <span class="text-3xl p-3 bg-yellow-50 rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Leaderboard Rank</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Leaderboard Rank</h2>
         <p class="text-3xl font-extrabold text-gray-900 mt-0.5" id="leaderboard-rank">#{{ leaderboard_rank }}</p>
       </div>
     </div>
 
     <!-- Stat 3: Total Rescued Listings -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-blue-50 rounded-xl">🥗</span>
+      <span class="text-3xl p-3 bg-blue-50 rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Collected Listings</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Collected Listings</h2>
         <p class="text-3xl font-extrabold text-gray-900 mt-0.5">{{ past_donations.paginator.count }}</p>
       </div>
     </div>
@@ -72,7 +72,7 @@
                   {% if donation.image %}
                     <img src="{{ donation.image.url }}" class="w-10 h-10 object-cover rounded-lg" alt="{{ donation.food_item }}">
                   {% else %}
-                    <div class="w-10 h-10 bg-gray-50 text-base flex items-center justify-center rounded-lg border border-gray-100">🍲</div>
+                    <div class="w-10 h-10 bg-gray-50 text-base flex items-center justify-center rounded-lg border border-gray-100"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg></div>
                   {% endif %}
                   {{ donation.food_item }}
                 </td>
@@ -83,7 +83,8 @@
                   {{ donation.expiry_time|date:"SHORT_DATETIME_FORMAT" }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm" id="status-badge-{{ donation.id }}">
-                  {% if donation.status == 'Claimed' %}
+                  {% if donation.is_expired and donation.status == 'Available' %}<span class="text-brand-orange">Expired</span>
+                  {% elif donation.status == 'Claimed' %}
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-orange-light text-brand-orange-dark border border-brand-orange/10 glow-urgent">
                       Claimed
                     </span>
@@ -108,7 +109,7 @@
       </div>
     {% else %}
       <div class="text-center py-10 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-100 rounded-3xl">
-        <span class="text-3xl">🥡</span>
+        <span class="text-3xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg></span>
         <h4 class="font-bold text-gray-700">No Active Food Listings</h4>
         <p class="text-xs text-gray-400">Use the button above to post surplus cooked food.</p>
       </div>

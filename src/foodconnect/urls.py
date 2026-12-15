@@ -38,3 +38,7 @@ if settings.DEBUG:
 # Register custom error views
 handler404 = 'core.views.handler404'
 handler500 = 'core.views.handler500'
+
+if settings.DEMO_ENABLED:
+    from core.simulation import reset
+    urlpatterns += [path("simulation/reset/", reset)]

@@ -12,6 +12,12 @@ stream.onmessage = async () => {
     }
     if(!response.ok) throw Error();
     const page = new DOMParser().parseFromString(await response.text(),'text/html');
+    // A mode change in another tab must update the banner and navigation too.
+    if (Boolean(page.querySelector('.simulation')) !== Boolean(document.querySelector('.simulation'))) {
+      stream.close();
+      location.reload();
+      return;
+    }
     const main = document.querySelector('main');
     const focus = document.activeElement;
     const search = main.querySelector('[name=q]');

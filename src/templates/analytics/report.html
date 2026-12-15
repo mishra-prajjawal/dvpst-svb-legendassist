@@ -20,36 +20,36 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
     <!-- Stat 1: Servings Saved -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-brand-green-light rounded-xl">🍲</span>
+      <span class="text-3xl p-3 bg-brand-green-light rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Servings Rescued</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Servings Rescued</h2>
         <p class="text-3xl font-extrabold text-brand-green mt-0.5">{{ metrics.total_servings }}</p>
       </div>
     </div>
 
     <!-- Stat 2: KGs Rescued -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-green-50 rounded-xl">⚖</span>
+      <span class="text-3xl p-3 bg-green-50 rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M12 3v18m-6 0h12M5 6l-4 9h8ZM19 6l-4 9h8Z"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Estimated Kilograms</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Estimated Kilograms</h2>
         <p class="text-3xl font-extrabold text-gray-900 mt-0.5">{{ metrics.total_kgs }} kg</p>
       </div>
     </div>
 
     <!-- Stat 3: Listings Saved -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-blue-50 rounded-xl">📦</span>
+      <span class="text-3xl p-3 bg-blue-50 rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Listings Rescued</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Listings Rescued</h2>
         <p class="text-3xl font-extrabold text-gray-900 mt-0.5">{{ metrics.total_listings_saved }}</p>
       </div>
     </div>
 
     <!-- Stat 4: Quality Score -->
     <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-      <span class="text-3xl p-3 bg-yellow-50 rounded-xl">🔬</span>
+      <span class="text-3xl p-3 bg-yellow-50 rounded-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM7 12l4 4 6-8"/></svg></span>
       <div>
-        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Quality Approval</h3>
+        <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Quality Approval</h2>
         <p class="text-3xl font-extrabold text-brand-orange mt-0.5">{{ metrics.quality_rate }}%</p>
       </div>
     </div>
@@ -59,7 +59,7 @@
   {% if user.role == 'Donor' %}
     <div class="bg-brand-green-light/35 border border-brand-green/10 rounded-3xl p-6 sm:p-8 shadow-inner flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
       <div class="flex items-start gap-4">
-        <span class="text-4xl p-2 bg-white rounded-2xl shadow">🏅</span>
+        <span class="text-4xl p-2 bg-white rounded-2xl shadow"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg></span>
         <div>
           <h2 class="text-xl font-bold text-brand-green-dark">Your Social Contribution</h2>
           <p class="text-xs text-brand-green-dark/70 mt-0.5">Your personal listings summary and gamified score updates.</p>
@@ -87,21 +87,21 @@
     <!-- Platform Growth Bar Chart -->
     <div class="lg:col-span-2 bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col gap-4">
       <div>
-        <h3 class="font-bold text-gray-900 text-lg">Rescued Servings Trend</h3>
-        <p class="text-xs text-gray-400">Platform-wide cumulative servings rescued over the past 6 months.</p>
+        <h2 class="font-bold text-gray-900 text-lg">Rescued Servings Trend</h2>
+        <p class="text-xs text-gray-400">Servings rescued each month.</p>
       </div>
-      <div class="h-80 w-full relative">
-        {% for label,value in months %}<label class="flex gap-3 justify-between">{{ label }} <meter max="{{ maximum }}" value="{{ value }}"></meter> {{ value }}</label>{% endfor %}
+      <div class="grid gap-4 mt-4">
+        {% for label,value in months %}<label class="flex gap-3 justify-between">{{ label }} <meter class="flex-1" max="{{ maximum }}" value="{{ value }}"></meter> {{ value }}</label>{% endfor %}
       </div>
     </div>
 
     <!-- Food Quality Doughnut Chart -->
     <div class="bg-white border border-gray-100 rounded-3xl p-6 shadow-sm flex flex-col gap-4">
       <div>
-        <h3 class="font-bold text-gray-900 text-lg">Quality Safety Audit</h3>
+        <h2 class="font-bold text-gray-900 text-lg">Quality Safety Audit</h2>
         <p class="text-xs text-gray-400">Rescued food quality ratings logged post-collection by Recipient NGOs.</p>
       </div>
-      <div class="h-64 w-full relative flex items-center justify-center">
+      <div class="mt-4 w-full relative flex items-center justify-center">
         <meter class="w-full" max="100" value="{{ metrics.quality_rate }}" aria-label="Quality approval"></meter>
       </div>
     </div>

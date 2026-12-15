@@ -17,7 +17,7 @@
           ✓ Verified NGO Recipient
         </span>
       {% else %}
-        <span class="text-xs font-bold text-brand-orange bg-brand-orange-light px-3 py-1 rounded-full border border-brand-orange/10 animate-pulse">
+        <span class="text-xs font-bold text-brand-orange bg-brand-orange-light px-3 py-1 rounded-full border border-brand-orange/10 ">
           ⚠ Verification Pending
         </span>
       {% endif %}
@@ -27,10 +27,10 @@
   <!-- Verification Warning Banner -->
   {% if not user.is_verified %}
     <div class="p-4 bg-brand-orange-light border border-brand-orange/20 text-brand-orange-dark rounded-2xl flex items-start gap-3 shadow-sm">
-      <span class="text-xl">🔒</span>
+      <span class="text-xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
       <div>
-        <h4 class="font-bold text-sm">Account Verification Awaiting Approval</h4>
-        <p class="text-xs text-brand-orange-dark/80 mt-0.5">
+        <h2 class="font-bold text-sm">Account Verification Awaiting Approval</h2>
+        <p class="text-xs text-brand-orange-dark mt-0.5">
           An administrator must verify your uploaded document before you can lock claims on food listings. You can still browse the live available food feed.
         </p>
       </div>
@@ -71,7 +71,7 @@
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-start gap-3">
                   <div class="w-12 h-12 rounded-xl bg-brand-green-light text-brand-green flex items-center justify-center font-bold text-xl flex-shrink-0">
-                    🍲
+                    <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 10 0 0 1-20 0Zm4-4 1-4m5 4 1-5m4 5 1-4"/></svg>
                   </div>
                   <div>
                     <h3 class="font-bold text-gray-900 text-base leading-snug">{{ d.food_item }}</h3>
@@ -83,8 +83,8 @@
                 <!-- Urgent Status Indicator -->
                 <div class="flex flex-col items-end gap-1 flex-shrink-0">
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider
-                    {% if d.is_expired %} bg-gray-100 text-gray-400 {% else %} bg-brand-orange-light text-brand-orange-dark {% endif %}">
-                    Expires {{ d.expiry_time|time:"g:i A" }}
+                    {% if d.is_expired %} bg-gray-100 text-gray-400 {% elif d.is_expired_soon %} bg-brand-orange-light text-brand-orange-dark {% else %} bg-brand-green-light text-brand-green-dark {% endif %}">
+                    {% if d.is_expired_soon %}Urgent · {% endif %}Expires {{ d.expiry_time|time:"g:i A" }}
                   </span>
                 </div>
               </div>
@@ -112,8 +112,8 @@
         {% else %}
           <!-- Empty State -->
           <div class="col-span-full py-16 flex flex-col items-center justify-center gap-2 text-center" id="feed-empty-state">
-            <span class="text-4xl">🌟</span>
-            <h4 class="font-bold text-gray-700 mt-2">No Food Listed Right Now</h4>
+            <span class="text-4xl"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg></span>
+            <h2 class="font-bold text-gray-700 mt-2">No Food Listed Right Now</h2>
             <p class="text-xs text-gray-400">We will notify you immediately via SSE once a donor lists surplus meals.</p>
           </div>
         {% endif %}
@@ -142,16 +142,16 @@
                 <p class="text-xs text-gray-600">Quantity: <strong>{{ claim.quantity }}</strong></p>
                 
                 <div class="p-3 bg-gray-50 rounded-xl border border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500 mt-1">
-                  <div>📍 <strong>Pickup Address:</strong> {{ claim.address }}</div>
-                  <div>👤 <strong>Donor Contact:</strong> {{ claim.donor.username }} &bull; {{ claim.donor.contact_info }}</div>
+                  <div><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg> <strong>Pickup Address:</strong> {{ claim.address }}</div>
+                  <div><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0"/></svg> <strong>Donor Contact:</strong> {{ claim.donor.username }} &bull; {{ claim.donor.contact_info }}</div>
                 </div>
               </div>
 
               <!-- Action button: Call Now & Confirm -->
               <div class="flex items-center gap-2 border-t border-gray-50 pt-4 mt-1">
                 <!-- Call Now Action Button (tel link as required) -->
-                <a href="tel:{{ claim.donor.contact_info }}" class="flex-grow inline-flex items-center justify-center px-4 py-2.5 bg-brand-orange hover:bg-brand-orange-accent text-white font-bold rounded-xl text-xs shadow transition">
-                  📞 Call Now
+                <a {% if request.simulation %}href="#call" onclick="this.innerText='Simulated call · No number dialed';return false"{% else %}href="tel:{{ claim.donor.contact_info }}"{% endif %} class="flex-grow inline-flex items-center justify-center px-4 py-2.5 bg-brand-orange hover:bg-brand-orange-accent text-white font-bold rounded-xl text-xs shadow transition">
+                  Call Now
                 </a>
                 
                 <!-- Confirm Collection Form -->
